@@ -4,7 +4,7 @@ on:
   push:
     branches:
       - main
-      - feat/ns-launcher-v1
+      - feat/ns-launcher-v1.1
     tags:
       - 'v*'
   workflow_dispatch:
@@ -47,22 +47,25 @@ jobs:
 
       - name: Setup Android NDK
         run: |
-          sdkmanager --install "ndk;25.2.9519653" || true
-          ndk=$(ls -d "$ANDROID_HOME"/ndk/* 2>/dev/null | sort -V | tail -1)
-          echo "Using NDK at $ndk"
-          test -f "$ndk/source.properties"
-          echo "ANDROID_NDK_HOME=$ndk" >> "$GITHUB_ENV"
+          NDK_VER="25.2.9519653"
+          if [ ! -f "$ANDROID_HOME/ndk/$NDK_VER/source.properties" ]; then
+            sdkmanager --install "ndk;$NDK_VER"
+          fi
+          NDK_DIR="$ANDROID_HOME/ndk/$NDK_VER"
+          echo "Using NDK at $NDK_DIR"
+          test -f "$NDK_DIR/source.properties"
+          echo "ANDROID_NDK_HOME=$NDK_DIR" >> "$GITHUB_ENV"
 
       - name: Decode optional release keystore
         if: env.NS_KEYSTORE_BASE64 != ''
         run: |
-          echo "$NS_KEYSTORE_BASE64" | base64 --decode > ZalithLauncher/ns-release.jks
+          echo "$NS_KEYSTORE_BASE64" | base64 --decode > NSLauncher/ns-release.jks
           echo "NS_KEYSTORE_PATH=ns-release.jks" >> "$GITHUB_ENV"
 
       - name: Run NS Launcher unit tests
         run: |
           chmod +x gradlew
-          ./gradlew :ZalithLauncher:testDebugUnitTest \
+          ./gradlew :NSLauncher:testDebugUnitTest \
             --tests "com.movtery.zalithlauncher.nslauncher.NsLauncherConfigTest" \
             --tests "com.movtery.zalithlauncher.ProjectInfoSourcesTest" \
             -Darch=arm64
@@ -70,13 +73,13 @@ jobs:
       - name: Build arm64-v8a APK
         run: |
           VARIANT="${{ github.event.inputs.variant || 'Release' }}"
-          ./gradlew :ZalithLauncher:assemble${VARIANT} -Darch=arm64
+          ./gradlew :NSLauncher:assemble${VARIANT} -Darch=arm64
 
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
         with:
           name: ns-launcher-arm64-${{ github.event.inputs.variant || 'Release' }}
-          path: ZalithLauncher/build/outputs/apk/*/*.apk
+          path: NSLauncher/build/outputs/apk/*/*.apk
           if-no-files-found: error
 
       - name: Upload R8 mapping
@@ -85,11 +88,11 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: ns-launcher-r8-mapping
-          path: ZalithLauncher/build/outputs/mapping/release/mapping.txt
+          path: NSLauncher/build/outputs/mapping/release/mapping.txt
 
       - name: Publish GitHub Release on tag
         if: startsWith(github.ref, 'refs/tags/v')
         uses: softprops/action-gh-release@v2
         with:
-          files: ZalithLauncher/build/outputs/apk/release/*.apk
+          files: NSLauncher/build/outputs/apk/release/*.apk
           generate_release_notes: true

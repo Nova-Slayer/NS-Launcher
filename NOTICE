@@ -1,5 +1,5 @@
 NS Launcher
-Copyright (C) 2027 Nova-Slayer
+Copyright (C) 2027 Nova Slayer
 
 NS Launcher is an unofficial modified derivative of:
 
@@ -12,21 +12,15 @@ NS Launcher is an unofficial modified derivative of:
    Copyright (C) PojavLauncherTeam and contributors
    License: GNU General Public License v3.0 (GPL-3.0)
 
-This program is free software: you can redistribute it and/or modify it under
-the terms of the GNU General Public License as published by the Free Software
-Foundation, either version 3 of the License, or (at your option) any later
-version. See LICENSE for the full GPL-3.0 text.
+Licensed under GNU GPL-3.0. See LICENSE for the full license text.
 
-Key modifications in NS Launcher v1.0.0:
-- Rebranded as NS Launcher (package ID: com.nslauncher.app, isolated storage).
-- Locked OLED dark Minimal Gaming Hub UI (sensorLandscape, 4-tab slim bottom
-  navigation bar, 2-column Play Hub, More hub, quick-setup override sheets).
-- arm64-v8a target only; bundled Java 17 and Java 21 offline (excluded Java 8,
-  Java 25, and non-arm64 runtime binaries/jniLibs).
-- English-only Android resource packaging; disabled upstream update checker,
-  legal docs fetch, PetLib overlay, festival themes, custom wallpapers, and
-  Guide tour popups.
-
-NS Launcher is NOT affiliated with, endorsed by, or maintained by the
-ZalithLauncher or PojavLauncher teams. Do not report NS Launcher issues or
-submit NS Launcher pull requests to upstream repositories.
+Key modifications in NS Launcher v1.1.0:
+- Renamed app module to NSLauncher/; removed unused upstream README/agent files.
+- Matte Obsidian & Chalk non-neon UI with cutout/gesture-bar safe insets,
+  scrollable landscape sheets, adaptive More Hub, and Back + Home headers.
+- Bundled Java 8 (Internal-8, 1.8.0_482), Java 17, and Java 21 for arm64-v8a.
+- Battery/thermal Power Profiles (Saver / Balanced / Performance) tuning
+  resolution ratio, Android sustained performance mode, refresh-rate cap,
+  and low-pause G1GC JVM defaults.
+- Local (offline) accounts only; streamlined About screen crediting Nova Slayer
+  while keeping GPL-3.0 license notices and upstream attribution intact.
