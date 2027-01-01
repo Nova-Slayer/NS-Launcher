@@ -49,11 +49,17 @@ jobs:
         run: |
           NDK_VER="25.2.9519653"
           if [ ! -f "$ANDROID_HOME/ndk/$NDK_VER/source.properties" ]; then
-            sdkmanager --install "ndk;$NDK_VER"
+            SDKMGR="$(command -v sdkmanager || ls "$ANDROID_HOME"/cmdline-tools/*/bin/sdkmanager 2>/dev/null | head -n 1 || true)"
+            if [ -n "$SDKMGR" ]; then
+              "$SDKMGR" --install "ndk;$NDK_VER"
+            fi
           fi
           NDK_DIR="$ANDROID_HOME/ndk/$NDK_VER"
+          if [ ! -f "$NDK_DIR/source.properties" ]; then
+            NDK_DIR=$(ls -d "$ANDROID_HOME"/ndk/* 2>/dev/null | sort -V | tail -1 || true)
+          fi
           echo "Using NDK at $NDK_DIR"
-          test -f "$NDK_DIR/source.properties"
+          test -n "$NDK_DIR" && test -f "$NDK_DIR/source.properties"
           echo "ANDROID_NDK_HOME=$NDK_DIR" >> "$GITHUB_ENV"
 
       - name: Decode optional release keystore
