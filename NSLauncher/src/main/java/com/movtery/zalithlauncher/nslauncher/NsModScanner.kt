@@ -37,7 +37,9 @@ data class ModHealthReport(
  * missing Fabric API, and heavy shaderpacks enabled in Battery Saver mode.
  */
 object NsModScanner {
-    private val MOD_STEM_REGEX = Regex("^([a-z][a-z0-9_+.-]*?)[-_]+(?:fabric|quilt|neoforge|forge|mc|v)?\\d.*$")
+    private val MOD_STEM_REGEX = Regex(
+        "^([a-z][a-z0-9_.-]*?)(?:[-_]+(?:fabric|quilt|neoforge|forge|mc|v))*[-_]+(?:mc|v)?\\d.*$"
+    )
 
     fun extractModStem(fileName: String): String {
         val clean = fileName.lowercase(Locale.US)
