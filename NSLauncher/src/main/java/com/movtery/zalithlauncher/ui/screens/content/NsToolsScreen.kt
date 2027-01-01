@@ -86,6 +86,7 @@ import com.movtery.zalithlauncher.setting.GameSettings
 import com.movtery.zalithlauncher.setting.LauncherSettings
 import com.movtery.zalithlauncher.setting.RendererSettings
 import com.movtery.zalithlauncher.setting.enums.ResolutionRule
+import com.movtery.zalithlauncher.setting.unit.getOrMin
 import com.movtery.zalithlauncher.ui.androidText
 import com.movtery.zalithlauncher.ui.theme.NsPalette
 import java.io.File
@@ -355,7 +356,7 @@ fun NsToolsScreen(
                                     is CrashFixAction.BumpRam -> {
                                         if (activeVersion != null) {
                                             val cfg = activeVersion.getVersionConfig()
-                                            val cur = cfg.ramAllocation.takeIf { it >= 256 } ?: GameSettings.ramAllocation.getValue()
+                                            val cur = cfg.ramAllocation.takeIf { it >= 256 } ?: GameSettings.ramAllocation.getOrMin()
                                             val next = (cur + act.deltaMb).coerceAtMost(6144)
                                             cfg.ramAllocation = next
                                             cfg.save()
@@ -511,7 +512,7 @@ fun NsToolsScreen(
                                         loader = info?.primaryLoader?.loader?.displayName?.lowercase() ?: "vanilla",
                                         powerProfile = LauncherSettings.powerProfile.getValue().name,
                                         rendererName = rendererName,
-                                        ramMb = cfg.ramAllocation.takeIf { it >= 256 } ?: GameSettings.ramAllocation.getValue(),
+                                        ramMb = cfg.ramAllocation.takeIf { it >= 256 } ?: GameSettings.ramAllocation.getOrMin(),
                                         modSlugs = detectedSlugs,
                                         author = "Nova Slayer"
                                     )
