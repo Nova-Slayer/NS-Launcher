@@ -195,11 +195,9 @@ fun AccountManageScreen(
     LaunchedEffect(Unit) {
         when (key.loginMenu) {
             FirstLoginMenu.NONE -> {}
-            FirstLoginMenu.MICROSOFT -> {
-                actions.onIntent(AccountManageIntent.UpdateMicrosoftLoginOp(MicrosoftLoginOperation.Tip))
-            }
+            FirstLoginMenu.MICROSOFT,
             FirstLoginMenu.NORMAL -> {
-                actions.onIntent(AccountManageIntent.UpdateLoginMenuOp(LoginMenuOperation.Login))
+                actions.onIntent(AccountManageIntent.UpdateLocalLoginOp(LocalLoginOperation.Edit))
             }
         }
     }
@@ -497,43 +495,11 @@ private fun LoginMenuOperation(
     when (operation) {
         LoginMenuOperation.None -> {}
         LoginMenuOperation.Login -> {
-            LoginMenuDialog(
-                onDismissRequest = {
-                    actions.onIntent(
-                        AccountManageIntent.UpdateLoginMenuOp(LoginMenuOperation.None)
-                    )
-                },
-                authServers = authServers,
-                onMicrosoftLogin = {
-                    if (!isMicrosoftLogging()) {
-                        actions.onIntent(
-                            AccountManageIntent.UpdateMicrosoftLoginOp(
-                                MicrosoftLoginOperation.Tip
-                            )
-                        )
-                    }
-                },
-                onLocalLogin = {
-                    actions.onIntent(AccountManageIntent.UpdateLocalLoginOp(LocalLoginOperation.Edit))
-                },
-                onAuthServerLogin = { server ->
-                    actions.onIntent(
-                        AccountManageIntent.UpdateOtherLoginOp(
-                            OtherLoginOperation.OnLogin(server)
-                        )
-                    )
-                },
-                onAddAuthServer = {
-                    actions.onIntent(AccountManageIntent.UpdateServerOp(ServerOperation.AddNew))
-                },
-                onDeleteAuthServer = { server ->
-                    actions.onIntent(
-                        AccountManageIntent.UpdateServerOp(
-                            ServerOperation.Delete(server)
-                        )
-                    )
-                }
-            )
+            // NS Launcher: local (offline) login only; Microsoft login disabled.
+            LaunchedEffect(Unit) {
+                actions.onIntent(AccountManageIntent.UpdateLoginMenuOp(LoginMenuOperation.None))
+                actions.onIntent(AccountManageIntent.UpdateLocalLoginOp(LocalLoginOperation.Edit))
+            }
         }
     }
 }
@@ -546,59 +512,10 @@ private fun MicrosoftLoginOperation(
     operation: MicrosoftLoginOperation,
     actions: AccountActions
 ) {
-    when (operation) {
-        is MicrosoftLoginOperation.None -> {}
-        is MicrosoftLoginOperation.Tip -> {
-            MicrosoftLoginTipDialog(
-                onDismissRequest = {
-                    actions.onIntent(
-                        AccountManageIntent.UpdateMicrosoftLoginOp(
-                            MicrosoftLoginOperation.None
-                        )
-                    )
-                },
-                onConfirm = {
-                    actions.onIntent(
-                        AccountManageIntent.UpdateMicrosoftLoginOp(
-                            MicrosoftLoginOperation.SelectBrowser
-                        )
-                    )
-                },
-                openLink = actions.openLink
-            )
-        }
-        is MicrosoftLoginOperation.SelectBrowser -> {
-            MicrosoftLoginMethodDialog(
-                onDismissRequest = {
-                    actions.onIntent(
-                        AccountManageIntent.UpdateMicrosoftLoginOp(
-                            MicrosoftLoginOperation.None
-                        )
-                    )
-                },
-                onSystemBrowser = {
-                    actions.onIntent(
-                        AccountManageIntent.PerformMicrosoftLogin(
-                            useSystemBrowser = true,
-                            toWeb = actions.navigateToWeb,
-                            toSystemBrowser = actions.openLink,
-                            backToMain = actions.backToMainScreen,
-                            checkIfInWebScreen = actions.checkIfInWebScreen
-                        )
-                    )
-                },
-                onInternalBrowser = {
-                    actions.onIntent(
-                        AccountManageIntent.PerformMicrosoftLogin(
-                            useSystemBrowser = false,
-                            toWeb = actions.navigateToWeb,
-                            toSystemBrowser = actions.openLink,
-                            backToMain = actions.backToMainScreen,
-                            checkIfInWebScreen = actions.checkIfInWebScreen
-                        )
-                    )
-                }
-            )
+    // Microsoft login disabled in NS Launcher — local (offline) accounts only.
+    if (operation !is MicrosoftLoginOperation.None) {
+        LaunchedEffect(operation) {
+            actions.onIntent(AccountManageIntent.UpdateMicrosoftLoginOp(MicrosoftLoginOperation.None))
         }
     }
 }

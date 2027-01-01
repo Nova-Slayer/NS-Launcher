@@ -487,7 +487,7 @@ fun LauncherScreen(
                     else -> "PLAY"
                 }
                 val playSubtitle = when {
-                    currentAccount == null -> "Sign in with Microsoft or Offline"
+                    currentAccount == null -> "Create a local offline profile"
                     activeVersion == null -> "Browse versions & modpacks"
                     activeTasks.isNotEmpty() -> "${activeTasks.size} background task running"
                     else -> activeVersion.getVersionName()

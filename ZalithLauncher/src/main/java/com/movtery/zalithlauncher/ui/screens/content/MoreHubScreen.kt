@@ -56,7 +56,7 @@ fun MoreHubScreen(
     onOpenAbout: () -> Unit,
 ) {
     val tiles = listOf(
-        HubTile("Accounts", "Microsoft & Offline", R.drawable.ic_person_filled, onOpenAccounts),
+        HubTile("Accounts", "Local (offline) profiles", R.drawable.ic_person_filled, onOpenAccounts),
         HubTile("Settings", "Game, Java & Renderer", R.drawable.ic_settings_filled, onOpenSettings),
         HubTile("File Manager", "Browse game folders", R.drawable.ic_folder_filled, onOpenFileManager),
         HubTile("Multiplayer", "Terracotta LAN relay", R.drawable.ic_group_filled, onOpenMultiplayer),

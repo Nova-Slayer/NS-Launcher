@@ -19,7 +19,7 @@ A lightweight, OLED-dark **Minecraft: Java Edition** launcher for Android (`arm6
   - Disabled upstream update polling, sponsor popups, festival overlays, desktop pet overlay, video/image wallpapers, and Guide tour popups.
 - **Full Core Mechanics Preserved:**
   - Pojav/JVM launch engine, all built-in renderers & external renderer plugins.
-  - Microsoft (OAuth 2.0 Device Code) & Offline accounts.
+  - Local (offline) accounts only (Microsoft login disabled in v1.0.0).
   - Public **Modrinth** API built in (no API key needed) + optional **CurseForge** support.
   - Isolated instance/version management, built-in File Manager, Terracotta multiplayer, custom Controls Editor & virtual mouse, logs & crash reports.
   - Package ID: `com.nslauncher.app` (installs cleanly side-by-side with ZalithLauncher2 with isolated storage).
@@ -28,8 +28,7 @@ A lightweight, OLED-dark **Minecraft: Java Edition** launcher for Android (`arm6
 
 1. Open **Settings → Secrets and variables → Actions** in your repository.
 2. Add optional secrets:
-   - `OAUTH_CLIENT_ID` — Azure App Registration Client ID (**Personal Microsoft accounts only**, **Allow public client flows = Yes**, Device Code Flow).
-   - `CURSEFORGE_API_KEY` — API key from [CurseForge for Studios Console](https://console.curseforge.com/).
+   - `CURSEFORGE_API_KEY` — API key from [CurseForge for Studios Console](https://console.curseforge.com/) (already configured as a repository secret for official builds).
    - Optional permanent signing secrets: `NS_KEYSTORE_BASE64`, `KEY_ALIAS`, `STORE_PASSWORD`, `KEY_PASSWORD`. *(If omitted, CI signs Release builds with the auto-generated debug keystore while keeping R8 minification & resource shrinking enabled.)*
 3. Trigger the **Build NS Launcher (arm64-v8a)** workflow (runs automatically on push to `main` or manually via **Actions → Run workflow**).
 4. Download the compiled `arm64-v8a` APK from workflow artifacts (or GitHub Releases when pushing a `v*` tag).
