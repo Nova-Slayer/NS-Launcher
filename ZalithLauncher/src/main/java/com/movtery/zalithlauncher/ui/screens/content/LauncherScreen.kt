@@ -500,20 +500,10 @@ fun LauncherScreen(
                         .fillMaxWidth()
                         .weight(1f)
                         .clickable {
-                            val missingMajor = activeVersion?.let { v ->
-                                val needed = v.getVersionInfo()?.let { info ->
-                                    val mc = info.minecraftVersion
-                                    // Heuristic hint only for explicit unbundled legacy 1.16.5- or custom override
-                                    if (mc.startsWith("1.") && (mc.removePrefix("1.").substringBefore('.').toIntOrNull() ?: 99) <= 16) {
-                                        8
-                                    } else null
-                                }
-                                if (needed != null && RuntimesManager.getExactJreName(needed) == null) needed else null
-                            }
                             when (val action = NsPlayHubState.resolvePlayAction(
                                 hasAccount = currentAccount != null,
                                 hasVersion = activeVersion != null,
-                                missingJreMajor = missingMajor
+                                missingJreMajor = null
                             )) {
                                 PlayAction.NeedsAccount -> toAccounts()
                                 PlayAction.NeedsInstance -> toDownload()

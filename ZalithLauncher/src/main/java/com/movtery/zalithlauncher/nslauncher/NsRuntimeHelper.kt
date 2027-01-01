@@ -46,6 +46,39 @@ object NsRuntimeHelper {
         "Microsoft login is not configured in this build. Add OAUTH_CLIENT_ID to GitHub Actions secrets and rebuild, or use an Offline account."
 
     /**
+     * Friendly error message shown when official CurseForge API is called without CURSEFORGE_API_KEY.
+     */
+    fun missingCurseForgeMessage(): String =
+        "CurseForge API key is not configured in this build. Add CURSEFORGE_API_KEY to GitHub Actions secrets and rebuild, or switch to Modrinth."
+
+    /**
+     * Unified pre-launch check for both custom per-version runtime overrides and required manifest
+     * Java major versions (including unbundled Java 8 and Java 25).
+     * Returns an actionable user message when launch should be blocked, or null when runnable.
+     */
+    fun resolveMissingRuntimeForLaunch(
+        versionRuntimeOverride: String,
+        manifestJavaMajor: Int,
+        isBabric: Boolean,
+        availableRuntimes: Map<String, Int>
+    ): String? {
+        val overrideTrimmed = versionRuntimeOverride.trim()
+        if (overrideTrimmed.isNotEmpty()) {
+            return if (overrideTrimmed in availableRuntimes) null
+            else "Selected Java runtime '$overrideTrimmed' is missing. Import or choose another runtime in Settings → Java Runtime."
+        }
+        val targetMajor = if (isBabric) 17 else manifestJavaMajor
+        val majors = availableRuntimes.values.toList()
+        if (requiresStrictJava8(targetMajor)) {
+            return missingJreGuidance(majorVersion = 8, availableRuntimes = majors)
+        }
+        if (majors.none { it >= targetMajor }) {
+            return missingJreGuidance(majorVersion = targetMajor, availableRuntimes = majors)
+        }
+        return null
+    }
+
+    /**
      * Returns true if Java runtime auto-selection should stay strict rather than substituting a
      * newer runtime that would crash legacy Minecraft (Java 8 is required for MC <= 1.16.5).
      */

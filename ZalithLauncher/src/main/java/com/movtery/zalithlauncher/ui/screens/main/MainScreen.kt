@@ -167,7 +167,7 @@ fun MainScreen(
         mainScreenKey is NormalNavKey.LogView ||
         mainScreenKey is NormalNavKey.WebScreen ||
         mainScreenKey is NormalNavKey.License
-    val showCompactHeader = currentTab == null && !hideBottomBar
+    val showCompactHeader = currentTab == null
 
     Surface(
         modifier = Modifier.fillMaxSize(),

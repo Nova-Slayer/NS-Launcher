@@ -51,11 +51,24 @@ class CurseForgeSearcher(
     platform = Platform.CURSEFORGE,
     source = source
 ) {
+    private fun ensureOfficialApiKey() {
+        if (api == CURSEFORGE_API &&
+            !com.movtery.zalithlauncher.nslauncher.NsRuntimeHelper.isApiKeyConfigured(
+                com.movtery.zalithlauncher.BuildKeys.CURSEFORGE_API
+            )
+        ) {
+            throw IllegalStateException(
+                com.movtery.zalithlauncher.nslauncher.NsRuntimeHelper.missingCurseForgeMessage()
+            )
+        }
+    }
+
     override suspend fun searchAddons(
         query: String,
         searchFilter: PlatformSearchFilter,
         platformClasses: PlatformClasses
     ): CurseForgeSearchResult {
+        ensureOfficialApiKey()
         return httpGetJson(
             url = "$api/mods/search",
             parameters = searchFilter.toCurseForgeRequest(
@@ -66,6 +79,7 @@ class CurseForgeSearcher(
     }
 
     override suspend fun getProject(projectID: String): CurseForgeProject {
+        ensureOfficialApiKey()
         val project = httpGetJson<CurseForgeProject>(
             url = "$api/mods/$projectID"
         )
@@ -80,6 +94,7 @@ class CurseForgeSearcher(
         projectID: String,
         fileID: String,
     ): CurseForgeVersion {
+        ensureOfficialApiKey()
         return httpGetJson(
             url = "$api/mods/$projectID/files/$fileID"
         )
@@ -108,6 +123,7 @@ class CurseForgeSearcher(
         require(index <= CURSEFORGE_MAX_PAGINATION_RESULTS - pageSize) {
             "index + pageSize must not exceed $CURSEFORGE_MAX_PAGINATION_RESULTS."
         }
+        ensureOfficialApiKey()
 
         return httpGetJson(
             url = "$api/mods/$projectID/files",

@@ -244,6 +244,22 @@ class GameLaunchFlow(scope: CoroutineScope) {
                 launchManifest = manifest
                 version.launchManifest = manifestString
 
+                // Pre-launch Java runtime check before spawning :game process
+                val installedRuntimes = com.movtery.zalithlauncher.game.multirt.RuntimesManager
+                    .getRuntimes()
+                    .associate { it.name to it.javaVersion }
+                val isBabric = version.getVersionInfo()?.primaryLoader?.loader ==
+                    com.movtery.zalithlauncher.game.addons.modloader.ModLoader.BABRIC
+                val missingJreMsg = com.movtery.zalithlauncher.nslauncher.NsRuntimeHelper.resolveMissingRuntimeForLaunch(
+                    versionRuntimeOverride = version.getJavaRuntime(),
+                    manifestJavaMajor = manifest.javaVersion?.majorVersion ?: 8,
+                    isBabric = isBabric,
+                    availableRuntimes = installedRuntimes
+                )
+                if (missingJreMsg != null) {
+                    throw IllegalStateException(missingJreMsg)
+                }
+
                 // 如果打了补丁，此处需要重新检索一下依赖库并下载
                 patchedManifest?.let {
                     val libDownloader = GameLibDownloader(

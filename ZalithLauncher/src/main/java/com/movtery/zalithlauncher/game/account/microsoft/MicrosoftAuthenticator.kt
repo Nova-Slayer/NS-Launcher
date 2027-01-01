@@ -96,7 +96,12 @@ const val MINECRAFT_SERVICES_URL = "https://api.minecraftservices.com"
  */
 suspend fun fetchDeviceCodeResponse(context: CoroutineContext): DeviceCodeResponse = coroutineScope {
     if (!com.movtery.zalithlauncher.nslauncher.NsRuntimeHelper.isApiKeyConfigured(BuildKeys.OAUTH_CLIENT_ID)) {
-        throw IllegalStateException(com.movtery.zalithlauncher.nslauncher.NsRuntimeHelper.missingOAuthMessage())
+        throw AccountLoginException(
+            LoginError.Local(
+                stage = LoginStage.MICROSOFT_DEVICE_CODE,
+                message = com.movtery.zalithlauncher.nslauncher.NsRuntimeHelper.missingOAuthMessage()
+            )
+        )
     }
     try {
         withRetry {

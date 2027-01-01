@@ -118,4 +118,80 @@ class NsLauncherConfigTest {
         assertEquals("Internal-17", overridden.value)
         assertTrue(overridden.isOverridden)
     }
+
+    @Test
+    fun resolveMissingRuntimeForLaunch_rejectsMissingCustomOverride() {
+        val msg = NsRuntimeHelper.resolveMissingRuntimeForLaunch(
+            versionRuntimeOverride = "Internal-8",
+            manifestJavaMajor = 21,
+            isBabric = false,
+            availableRuntimes = mapOf("Internal-17" to 17, "Internal-21" to 21)
+        )
+        assertNotNull(msg)
+        assertTrue(msg!!.contains("Internal-8"))
+    }
+
+    @Test
+    fun resolveMissingRuntimeForLaunch_allowsPresentCustomOverride() {
+        val msg = NsRuntimeHelper.resolveMissingRuntimeForLaunch(
+            versionRuntimeOverride = "Internal-17",
+            manifestJavaMajor = 8,
+            isBabric = false,
+            availableRuntimes = mapOf("Internal-17" to 17, "Internal-21" to 21)
+        )
+        assertNull(msg)
+    }
+
+    @Test
+    fun resolveMissingRuntimeForLaunch_rejectsMissingJava25Snapshot() {
+        val msg = NsRuntimeHelper.resolveMissingRuntimeForLaunch(
+            versionRuntimeOverride = "",
+            manifestJavaMajor = 25,
+            isBabric = false,
+            availableRuntimes = mapOf("Internal-17" to 17, "Internal-21" to 21)
+        )
+        assertNotNull(msg)
+        assertTrue(msg!!.contains("Java 25"))
+    }
+
+    @Test
+    fun resolveMissingRuntimeForLaunch_allowsJava21For121() {
+        val msg = NsRuntimeHelper.resolveMissingRuntimeForLaunch(
+            versionRuntimeOverride = "",
+            manifestJavaMajor = 21,
+            isBabric = false,
+            availableRuntimes = mapOf("Internal-17" to 17, "Internal-21" to 21)
+        )
+        assertNull(msg)
+    }
+
+    @Test
+    fun resolveMissingRuntimeForLaunch_requiresJava8WhenAbsent() {
+        val msg = NsRuntimeHelper.resolveMissingRuntimeForLaunch(
+            versionRuntimeOverride = "",
+            manifestJavaMajor = 8,
+            isBabric = false,
+            availableRuntimes = mapOf("Internal-17" to 17, "Internal-21" to 21)
+        )
+        assertNotNull(msg)
+        assertTrue(msg!!.contains("Java 8"))
+    }
+
+    @Test
+    fun resolveMissingRuntimeForLaunch_babricUsesJava17() {
+        val msg = NsRuntimeHelper.resolveMissingRuntimeForLaunch(
+            versionRuntimeOverride = "",
+            manifestJavaMajor = 8,
+            isBabric = true,
+            availableRuntimes = mapOf("Internal-17" to 17, "Internal-21" to 21)
+        )
+        assertNull(msg)
+    }
+
+    @Test
+    fun missingCurseForgeMessage_mentionsKeyAndModrinth() {
+        val msg = NsRuntimeHelper.missingCurseForgeMessage()
+        assertTrue(msg.contains("CURSEFORGE_API_KEY"))
+        assertTrue(msg.contains("Modrinth"))
+    }
 }

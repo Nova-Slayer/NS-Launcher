@@ -259,11 +259,11 @@ fun JavaRuntimePickerSheet(
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val config = version.getVersionConfig()
-    val globalRuntime = remember { GameSettings.javaRuntime.getValue().ifBlank { "Auto" } }
+    val globalRuntime = remember { GameSettings.javaRuntime.getValue().ifBlank { "Internal-17" } }
     val runtimes = remember { RuntimesManager.getRuntimes() }
     var useGlobal by remember(version) { mutableStateOf(config.javaRuntime.isBlank()) }
     var selectedName by remember(version) {
-        mutableStateOf(config.javaRuntime.ifBlank { globalRuntime })
+        mutableStateOf<String?>(config.javaRuntime.ifBlank { runtimes.firstOrNull()?.name })
     }
 
     ModalBottomSheet(
@@ -324,11 +324,13 @@ fun JavaRuntimePickerSheet(
 
             Button(
                 onClick = {
-                    config.javaRuntime = if (useGlobal) "" else selectedName
+                    val chosen = selectedName
+                    config.javaRuntime = if (useGlobal || chosen.isNullOrBlank()) "" else chosen
                     config.save()
                     onSaved()
                     onDismiss()
                 },
+                enabled = useGlobal || !selectedName.isNullOrBlank(),
                 modifier = Modifier.fillMaxWidth(),
                 shape = RoundedCornerShape(12.dp),
                 colors = ButtonDefaults.buttonColors(
