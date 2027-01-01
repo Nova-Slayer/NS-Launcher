@@ -49,12 +49,14 @@ jobs:
 
       - name: Setup Android NDK
         run: |
+          SDKMGR="$(command -v sdkmanager || ls "$ANDROID_HOME"/cmdline-tools/*/bin/sdkmanager 2>/dev/null | head -n 1 || true)"
           NDK_VER="25.2.9519653"
-          if [ ! -f "$ANDROID_HOME/ndk/$NDK_VER/source.properties" ]; then
-            SDKMGR="$(command -v sdkmanager || ls "$ANDROID_HOME"/cmdline-tools/*/bin/sdkmanager 2>/dev/null | head -n 1 || true)"
-            if [ -n "$SDKMGR" ]; then
-              "$SDKMGR" --install "ndk;$NDK_VER"
-            fi
+          LTW_NDK="28.2.13676358"
+          if [ ! -f "$ANDROID_HOME/ndk/$NDK_VER/source.properties" ] && [ -n "$SDKMGR" ]; then
+            "$SDKMGR" --install "ndk;$NDK_VER"
+          fi
+          if [ ! -f "$ANDROID_HOME/ndk/$LTW_NDK/source.properties" ] && [ -n "$SDKMGR" ]; then
+            "$SDKMGR" --install "ndk;$LTW_NDK"
           fi
           NDK_DIR="$ANDROID_HOME/ndk/$NDK_VER"
           if [ ! -f "$NDK_DIR/source.properties" ]; then
@@ -79,18 +81,11 @@ jobs:
       - name: Build LTW renderer (arm64-v8a, LGPL-3.0)
         run: |
           LTW_SHA="ec0e899247bf79e93159c9e63e01cad2a54449d4"
-          LTW_NDK="28.2.13676358"
-          if [ ! -f "$ANDROID_HOME/ndk/$LTW_NDK/source.properties" ]; then
-            SDKMGR="$(command -v sdkmanager || ls "$ANDROID_HOME"/cmdline-tools/*/bin/sdkmanager 2>/dev/null | head -n 1 || true)"
-            if [ -n "$SDKMGR" ]; then
-              "$SDKMGR" --install "ndk;$LTW_NDK"
-            fi
-          fi
           rm -rf "$RUNNER_TEMP/ltw-src"
           git clone https://github.com/MojoLauncher/LTW.git "$RUNNER_TEMP/ltw-src"
           git -C "$RUNNER_TEMP/ltw-src" checkout "$LTW_SHA"
           chmod +x "$RUNNER_TEMP/ltw-src/gradlew"
-          (cd "$RUNNER_TEMP/ltw-src" && ./gradlew :ltw:assembleRelease --no-daemon)
+          (cd "$RUNNER_TEMP/ltw-src" && ANDROID_NDK_HOME="$ANDROID_HOME/ndk/28.2.13676358" ./gradlew :ltw:assembleRelease --no-daemon)
           unzip -p "$RUNNER_TEMP/ltw-src/ltw/build/outputs/aar/ltw-release.aar" jni/arm64-v8a/libltw.so > NSLauncher/src/main/jniLibs/arm64-v8a/libltw.so
           test -s NSLauncher/src/main/jniLibs/arm64-v8a/libltw.so
           mkdir -p NSLauncher/src/main/assets/licenses
