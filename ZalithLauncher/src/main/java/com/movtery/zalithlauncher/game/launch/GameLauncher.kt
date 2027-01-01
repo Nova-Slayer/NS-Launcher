@@ -363,8 +363,10 @@ class GameLauncher(
         var runtime = versionRuntime.ifEmpty { GameSettings.javaRuntime.getValue() }
 
         if (!RuntimesManager.isRuntimeExists(runtime)) {
-            // 全局或版本设置中的环境不存在、已损坏时，回退到内置 Internal-8，并沿用下面的自动选择逻辑
-            runtime = Jre.JRE_8.jreName
+            // Fall back to bundled Java 17/21 since Java 8 is not bundled in NS Launcher
+            runtime = RuntimesManager.getExactJreName(17)
+                ?: RuntimesManager.getExactJreName(21)
+                ?: Jre.JRE_17.jreName
         } else if (versionRuntime.isNotEmpty()) {
             return runtime
         }
@@ -377,13 +379,31 @@ class GameLauncher(
                 ModLoader.BABRIC -> 17 //Babric 推荐使用 17
                 else -> gameManifest.javaVersion?.majorVersion ?: 8
             }
+            if (com.movtery.zalithlauncher.nslauncher.NsRuntimeHelper.requiresStrictJava8(targetJavaVersion)) {
+                val exact8 = RuntimesManager.getExactJreName(8)
+                if (exact8 != null) return exact8
+                val msg = com.movtery.zalithlauncher.nslauncher.NsRuntimeHelper.missingJreGuidance(
+                    majorVersion = 8,
+                    availableRuntimes = RuntimesManager.getRuntimes().map { it.javaVersion }
+                )
+                if (msg != null) {
+                    activity.runOnUiThread {
+                        Toast.makeText(activity, msg, Toast.LENGTH_LONG).show()
+                    }
+                    throw IllegalStateException(msg)
+                }
+            }
             if (pickedRuntime.javaVersion == 0 || pickedRuntime.javaVersion < targetJavaVersion) {
                 val runtime0 = RuntimesManager.getNearestJreName(targetJavaVersion)
                 if (runtime0 != null) {
                     return runtime0
                 } else {
+                    val msg = com.movtery.zalithlauncher.nslauncher.NsRuntimeHelper.missingJreGuidance(
+                        majorVersion = targetJavaVersion,
+                        availableRuntimes = RuntimesManager.getRuntimes().map { it.javaVersion }
+                    ) ?: activity.getString(R.string.game_auto_pick_runtime_failed)
                     activity.runOnUiThread {
-                        Toast.makeText(activity, activity.getString(R.string.game_auto_pick_runtime_failed), Toast.LENGTH_SHORT).show()
+                        Toast.makeText(activity, msg, Toast.LENGTH_LONG).show()
                     }
                 }
             }

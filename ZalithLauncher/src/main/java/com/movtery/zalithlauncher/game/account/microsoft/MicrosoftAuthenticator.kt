@@ -95,6 +95,9 @@ const val MINECRAFT_SERVICES_URL = "https://api.minecraftservices.com"
  * 设备代码用于在单独的设备或浏览器上授权用户
  */
 suspend fun fetchDeviceCodeResponse(context: CoroutineContext): DeviceCodeResponse = coroutineScope {
+    if (!com.movtery.zalithlauncher.nslauncher.NsRuntimeHelper.isApiKeyConfigured(BuildKeys.OAUTH_CLIENT_ID)) {
+        throw IllegalStateException(com.movtery.zalithlauncher.nslauncher.NsRuntimeHelper.missingOAuthMessage())
+    }
     try {
         withRetry {
             submitForm(

@@ -252,14 +252,14 @@ private fun rememberJoystickEventsGuides() = rememberGuide {
  * 发布启动引导事件
  */
 fun EventViewModel.sendStartGuide(group: GuideKeys.Keys) {
-    sendEvent(EventViewModel.Event.Guide.StartGuide(group))
+    // Suppressed in NS Launcher v1.0.0 for immediate Play Hub landing
 }
 
 /**
  * 发布启动引导事件，已播放过的引导将被忽略
  */
 fun EventViewModel.sendStartGuideOnce(group: GuideKeys.Keys) {
-    sendEvent(EventViewModel.Event.Guide.StartGuideOnce(group))
+    // Suppressed in NS Launcher v1.0.0 for immediate Play Hub landing
 }
 
 @Composable
