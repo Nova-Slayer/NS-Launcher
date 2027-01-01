@@ -28,11 +28,9 @@ val launcherVersionCode = (project.findProperty("launcher_version_code") as? Str
 val launcherVersionName = project.findProperty("launcher_version_name") as? String ?: error("The \"launcher_version_name\" property is not set in gradle.properties.")
 
 val defaultOAuthClientID = project.findProperty("oauth_client_id") as? String
-val defaultStorePassword = project.findProperty("default_store_password") as? String ?: error("The \"default_store_password\" property is not set in gradle.properties.")
-val defaultKeyPassword = project.findProperty("default_key_password") as? String ?: error("The \"default_key_password\" property is not set in gradle.properties.")
 val defaultCurseForgeApiKey = project.findProperty("curseforge_api_key") as? String
 
-val projectArch: String = System.getProperty("arch", "all")
+val projectArch: String = System.getProperty("arch", "arm64")
 
 fun getKeyFromLocal(envKey: String, fileName: String? = null, default: String? = null): String {
     val key = System.getenv(envKey)
@@ -122,93 +120,6 @@ fun writeComponentAssetManifests(assetsDir: File) {
 }
 
 
-val legalDocsRepo = project.findProperty("legal_docs_repo") as? String ?: "ZalithLauncher/legal-docs"
-val legalDocsRef = (project.findProperty("legal_docs_ref") as? String)?.takeIf { it.isNotBlank() }
-val legalDocsToken = System.getenv("LEGAL_DOCS_TOKEN")?.takeIf { it.isNotBlank() }
-val legalDocsLocalDir = (project.findProperty("legal_docs_local_dir") as? String)?.takeIf { it.isNotBlank() }
-val legalDocsManifest = file("legal-docs.sha256")
-
-fun downloadLegalDoc(url: URL, target: File, token: String) {
-    val connection = url.openConnection() as HttpURLConnection
-    connection.requestMethod = "GET"
-    connection.connectTimeout = 15000
-    connection.readTimeout = 30000
-    connection.setRequestProperty("Authorization", "Bearer $token")
-    connection.setRequestProperty("User-Agent", "ZalithLauncher2-legal-docs-fetch")
-    if (connection.responseCode !in 200..299) {
-        throw GradleException("Legal doc download failed (HTTP ${connection.responseCode}): $url")
-    }
-    connection.inputStream.use { input ->
-        target.outputStream().use { output -> input.copyTo(output) }
-    }
-}
-
-val fetchLegalDocs by tasks.registering {
-    group = "build"
-    description = "Injects the proprietary legal documents into the APK assets."
-    doLast {
-        // localDir 相对路径以仓库根目录解析
-        val localRoot = legalDocsLocalDir?.let { dir -> File(dir).takeIf(File::isAbsolute) ?: rootProject.file(dir) }
-        val ref = legalDocsRef
-        val token = legalDocsToken
-        val outputDir = layout.buildDirectory.dir("legalAssets/legal").get().asFile
-
-        // 远端来源需要同时具备固定 commit 与密钥；两者缺一则按无协议构建处理
-        if (localRoot == null && (ref == null || token == null)) {
-            outputDir.deleteRecursively()
-            logger.warn("BUILD: legal docs source not configured; APK will not bundle the legal documents.")
-            return@doLast
-        }
-
-        require(legalDocsManifest.isFile) { "Missing legal docs manifest: $legalDocsManifest" }
-        outputDir.deleteRecursively()
-
-        legalDocsManifest.readLines()
-            .map { it.trim() }
-            .filter { it.isNotEmpty() && !it.startsWith("#") }
-            .forEach { line ->
-                val fields = line.split(Regex("\\s+"), limit = 2)
-                val expectedSha256 = fields.getOrNull(0) ?: error("Invalid legal docs manifest line: $line")
-                val path = fields.getOrNull(1) ?: error("Invalid legal docs manifest line: $line")
-
-                val target = File(outputDir, path)
-                target.parentFile.mkdirs()
-                val localDoc = localRoot?.let { root -> File(root, path) }
-                if (localDoc != null) {
-                    require(localDoc.isFile) { "Legal doc not found in local dir: $localDoc" }
-                    localDoc.copyTo(target, overwrite = true)
-                } else {
-                    // 走到此处必然处于远端下载路径，ref 与 token 已在入口判空
-                    val remoteToken = token ?: throw GradleException("LEGAL_DOCS_TOKEN is required to fetch legal docs.")
-                    val remoteRef = ref ?: throw GradleException("legal_docs_ref is required to fetch legal docs.")
-                    downloadLegalDoc(
-                        URL("https://raw.githubusercontent.com/$legalDocsRepo/$remoteRef/$path"),
-                        target,
-                        remoteToken
-                    )
-                }
-
-                val actualSha256 = target.sha256Hex()
-                if (!actualSha256.equals(expectedSha256, ignoreCase = true)) {
-                    throw GradleException(
-                        "Legal doc checksum mismatch: $path (expected $expectedSha256, actual $actualSha256)"
-                    )
-                }
-            }
-    }
-}
-
-tasks.named("preBuild") { dependsOn(fetchLegalDocs) }
-
-androidComponents {
-    onVariants { variant ->
-        // 协议文件由 fetchLegalDocs 注入 build/legalAssets（fork/无密钥构建时该目录为空）
-        variant.sources.assets?.addStaticSourceDirectory(
-            layout.buildDirectory.dir("legalAssets").get().asFile.absolutePath
-        )
-    }
-}
-
 android {
     namespace = zalithPackageName
     compileSdk {
@@ -217,37 +128,46 @@ android {
         }
     }
 
+    val releaseKeystorePath = System.getenv("NS_KEYSTORE_PATH")?.takeIf { it.isNotBlank() }?.let(::file)
+    val releaseStorePassword = System.getenv("STORE_PASSWORD")?.takeIf { it.isNotBlank() }
+    val releaseKeyPassword = System.getenv("KEY_PASSWORD")?.takeIf { it.isNotBlank() }
+    val releaseKeyAlias = System.getenv("KEY_ALIAS")?.takeIf { it.isNotBlank() }
+    val hasReleaseSigning = releaseKeystorePath != null && releaseKeystorePath.isFile &&
+        releaseStorePassword != null && releaseKeyPassword != null && releaseKeyAlias != null
+
     signingConfigs {
-        create("releaseBuild") {
-            storeFile = file("zalith_launcher.jks")
-            storePassword = getKeyFromLocal("STORE_PASSWORD", ".store_password.txt")
-            keyAlias = "movtery_zalith"
-            keyPassword = getKeyFromLocal("KEY_PASSWORD", ".key_password.txt")
-        }
-        create("debugBuild") {
-            storeFile = file("zalith_launcher_debug.jks")
-            storePassword = defaultStorePassword
-            keyAlias = "movtery_zalith_debug"
-            keyPassword = defaultKeyPassword
+        if (hasReleaseSigning) {
+            create("releaseBuild") {
+                storeFile = releaseKeystorePath
+                storePassword = releaseStorePassword
+                keyAlias = releaseKeyAlias
+                keyPassword = releaseKeyPassword
+            }
         }
     }
 
     defaultConfig {
-        applicationId = zalithPackageName
-        applicationIdSuffix = ".v2"
+        applicationId = "com.nslauncher.app"
         minSdk = 26
         targetSdk = 34
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         versionCode = launcherVersionCode
         versionName = launcherVersionName
         manifestPlaceholders["launcher_name"] = launcherAPPName
+        androidResources {
+            localeFilters += listOf("en")
+        }
     }
 
     buildTypes {
         release {
             isMinifyEnabled = true
             isShrinkResources = true
-            signingConfig = signingConfigs.getByName("releaseBuild")
+            signingConfig = if (hasReleaseSigning) {
+                signingConfigs.getByName("releaseBuild")
+            } else {
+                signingConfigs.getByName("debug")
+            }
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro"
@@ -257,7 +177,6 @@ android {
             isMinifyEnabled = false
             applicationIdSuffix = ".debug"
             versionNameSuffix = "-debug"
-            signingConfig = signingConfigs.getByName("debugBuild")
         }
     }
 
@@ -326,7 +245,7 @@ androidComponents {
                         val assetsDir = task.outputDir.get().asFile
                         val tag = "JREAssetsCleanup"
                         logger.lifecycle("[$tag] arch: $projectArch")
-                        val jreList = listOf("jre-8", "jre-17", "jre-21", "jre-25")
+                        val jreList = listOf("jre-17", "jre-21")
                         jreList.forEach { jreVersion ->
                             val runtimeDir = File("$assetsDir/runtimes/$jreVersion")
                             logger.lifecycle("[$tag] runtimeDir: ${runtimeDir.absolutePath}")

@@ -31,7 +31,7 @@
         android:icon="@mipmap/ic_launcher"
         android:label="${launcher_name}"
         android:roundIcon="@mipmap/ic_launcher_round"
-        android:theme="@style/AppTheme.ZalithLauncher"
+        android:theme="@style/AppTheme.NSLauncher"
         android:appCategory="game"
         android:supportsRtl="true"
         android:isGame="true"
@@ -61,7 +61,7 @@
 
         <activity-alias
             android:label="@string/import_modpack"
-            android:name="com.movtery.activity.ImportModpackActivity"
+            android:name="com.nslauncher.activity.ImportModpackActivity"
             android:exported="true"
             android:targetActivity=".ui.activities.SplashActivity">
 
@@ -99,7 +99,7 @@
 
         <activity-alias
             android:label="@string/control_manage_import"
-            android:name="com.movtery.activity.ImportControlsActivity"
+            android:name="com.nslauncher.activity.ImportControlsActivity"
             android:exported="true"
             android:targetActivity=".ui.activities.SplashActivity">
 
@@ -158,7 +158,7 @@
             android:process=":filemanager"
             android:exported="false">
             <intent-filter>
-                <action android:name="com.movtery.zalithlauncher.filemanager.EVENT_SERVICE" />
+                <action android:name="com.nslauncher.filemanager.EVENT_SERVICE" />
             </intent-filter>
         </service>
 
@@ -218,7 +218,7 @@
 
         <provider
             android:name=".provider.FolderProvider"
-            android:authorities="${packageName}.document.provider"
+            android:authorities="${applicationId}.document.provider"
             android:exported="true"
             android:grantUriPermissions="true"
             android:permission="android.permission.MANAGE_DOCUMENTS">
@@ -228,7 +228,7 @@
         </provider>
         <provider
             android:name="androidx.core.content.FileProvider"
-            android:authorities="${packageName}.provider"
+            android:authorities="${applicationId}.provider"
             android:exported="false"
             android:grantUriPermissions="true">
             <meta-data
