@@ -203,7 +203,7 @@ fun MainScreen(
                     )
                 }
 
-                AnimatedVisibility(
+                androidx.compose.animation.AnimatedVisibility(
                     visible = hasActiveTasks,
                     enter = fadeIn(),
                     exit = fadeOut(),
