@@ -23,7 +23,6 @@ import androidx.activity.compose.LocalOnBackPressedDispatcherOwner
 import androidx.annotation.DrawableRes
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Spring
-import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
@@ -34,7 +33,6 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -73,7 +71,9 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -383,9 +383,29 @@ private fun NsBottomNavBar(
     onSelectTab: (NsRootTab) -> Unit
 ) {
     var lastSelectedIndex by remember { mutableIntStateOf(currentTab?.ordinal ?: 0) }
+    var barInnerWidthPx by remember { mutableIntStateOf(0) }
+    val density = LocalDensity.current
+
     LaunchedEffect(currentTab) {
         if (currentTab != null) lastSelectedIndex = currentTab.ordinal
     }
+
+    val tabCount = NsRootTab.entries.size
+    val pillIndex by animateFloatAsState(
+        targetValue = (currentTab?.ordinal ?: lastSelectedIndex).toFloat(),
+        animationSpec = spring(
+            dampingRatio = 0.84f,
+            stiffness = Spring.StiffnessMediumLow
+        ),
+        label = "ns_tab_pill_index"
+    )
+    val pillAlpha by animateFloatAsState(
+        targetValue = if (currentTab != null) 1f else 0f,
+        animationSpec = tween(durationMillis = 150, easing = NsMotion.GlideEasing),
+        label = "ns_tab_pill_alpha"
+    )
+    val slotWidthPx = if (barInnerWidthPx > 0) barInnerWidthPx.toFloat() / tabCount else 0f
+    val slotWidthDp = with(density) { slotWidthPx.toDp() }
 
     Column(
         modifier = Modifier
@@ -393,40 +413,26 @@ private fun NsBottomNavBar(
             .background(NsPalette.NavBar)
     ) {
         HorizontalDivider(thickness = 1.dp, color = NsPalette.Border)
-        BoxWithConstraints(
+        Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(48.dp)
-                .padding(horizontal = 10.dp, vertical = 6.dp)
+                .height(44.dp)
+                .padding(horizontal = 10.dp, vertical = 5.dp)
+                .onSizeChanged { barInnerWidthPx = it.width }
         ) {
-            val tabCount = NsRootTab.entries.size
-            val slotWidth = maxWidth / tabCount
-            val pillOffsetX by animateDpAsState(
-                targetValue = slotWidth * (currentTab?.ordinal ?: lastSelectedIndex),
-                animationSpec = spring(
-                    dampingRatio = 0.78f,
-                    stiffness = Spring.StiffnessMediumLow
-                ),
-                label = "ns_tab_pill_offset"
-            )
-            val pillAlpha by animateFloatAsState(
-                targetValue = if (currentTab != null) 1f else 0f,
-                animationSpec = tween(durationMillis = 180, easing = NsMotion.GlideEasing),
-                label = "ns_tab_pill_alpha"
-            )
-
-            // Sliding chalk indicator gliding smoothly on GPU layer (zero layout pass per frame)
-            Box(
-                modifier = Modifier
-                    .width(slotWidth)
-                    .fillMaxHeight()
-                    .graphicsLayer {
-                        translationX = pillOffsetX.toPx()
-                        alpha = pillAlpha
-                    }
-                    .padding(horizontal = 4.dp)
-                    .background(NsPalette.Accent, RoundedCornerShape(10.dp))
-            )
+            if (barInnerWidthPx > 0) {
+                Box(
+                    modifier = Modifier
+                        .width(slotWidthDp)
+                        .fillMaxHeight()
+                        .graphicsLayer {
+                            translationX = pillIndex * slotWidthPx
+                            alpha = pillAlpha
+                        }
+                        .padding(horizontal = 4.dp)
+                        .background(NsPalette.Accent, RoundedCornerShape(10.dp))
+                )
+            }
 
             Row(
                 modifier = Modifier.fillMaxSize(),
@@ -436,7 +442,7 @@ private fun NsBottomNavBar(
                     val selected = currentTab == tab
                     val contentColor by animateColorAsState(
                         targetValue = if (selected) NsPalette.OnAccent else NsPalette.TextSecondary,
-                        animationSpec = tween(durationMillis = 180, easing = NsMotion.GlideEasing),
+                        animationSpec = tween(durationMillis = 150, easing = NsMotion.GlideEasing),
                         label = "ns_tab_content_color_${tab.name}"
                     )
                     Box(
@@ -456,7 +462,7 @@ private fun NsBottomNavBar(
                                 painter = painterResource(tab.icon),
                                 contentDescription = tab.label,
                                 tint = contentColor,
-                                modifier = Modifier.size(17.dp)
+                                modifier = Modifier.size(16.dp)
                             )
                             Spacer(modifier = Modifier.width(6.dp))
                             Text(

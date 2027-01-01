@@ -132,7 +132,6 @@ class MainActivity : BaseAppCompatActivity() {
     override fun isIgnoreNotch(): Boolean = LauncherSettings.launcherFullScreen.getValue()
 
     override fun dispatchTouchEvent(event: MotionEvent): Boolean {
-        FestivalTapObserver.observe(event)
         PetGazeRouter.onTouchEvent(event)
         return super.dispatchTouchEvent(event)
     }
@@ -353,110 +352,84 @@ class MainActivity : BaseAppCompatActivity() {
             }
         }
 
-        val finishedGame = MiscSettings.finishedGame
-        val showSponsorship = MiscSettings.showSponsorship
-
-        val festivals = getTodayFestivals(
-            containsChinese = isChinese(this@MainActivity)
-        )
-
         setContent {
             ZalithLauncherTheme(
                 backgroundViewModel = backgroundViewModel,
-                festivals = festivals
+                festivals = emptyList()
             ) {
                 ObserveFullScreenSetting(LauncherSettings.launcherFullScreen.state)
 
-                val guides = rememberAppGuides(eventViewModel)
-                GuideHost(
-                    guides.mainScreen,
-                    nextTip = { NextTipLabel(it) }
-                ) {
-                    Background(
-                        modifier = Modifier.fillMaxSize(),
-                        viewModel = backgroundViewModel
-                    )
-
-                    MainScreen(
-                        screenBackStackModel = screenBackStackModel,
-                        eventViewModel = eventViewModel,
-                        modpackImportViewModel = modpackImportViewModel,
-                        modifyVersionViewModel = modifyVersionViewModel,
-                        submitError = {
-                            errorViewModel.showError(it)
-                        }
-                    )
-
-                    //节日彩蛋效果层
-                    FestivalEffects(
-                        modifier = Modifier.fillMaxSize(),
-                        festivals = festivals
-                    )
-
-                    //启动游戏操作流程
-                    LaunchGameOperation(
-                        activity = this@MainActivity,
-                        eventViewModel = eventViewModel,
-                        launchGameViewModel = launchGameViewModel,
-                        exitActivity = {
-                            this@MainActivity.finish()
-                        },
-                        ensureVulkanSupported = vulkanCheckerViewModel::ensureSupported,
-                        submitError = {
-                            errorViewModel.showError(it)
-                        },
-                        toAccountManageScreen = { menu ->
-                            screenBackStackModel.mainScreen.navigateTo(
-                                screenKey = NestedNavKey.AccountManager(menu),
-                                useClassEquality = true
-                            )
-                        },
-                        toVersionManageScreen = {
-                            screenBackStackModel.mainScreen.removeAndNavigateTo(
-                                remove = NestedNavKey.VersionSettings::class,
-                                screenKey = NormalNavKey.VersionsManager
-                            )
-                        },
-                        navigateToWeb = { url ->
-                            screenBackStackModel.mainScreen.backStack.navigateToWeb(url)
-                        },
-                        backToMain = {
-                            screenBackStackModel.mainScreen.clearWith(NormalNavKey.LauncherMain)
-                        },
-                        checkIfInWebScreen = {
-                            screenBackStackModel.mainScreen.currentKey is NormalNavKey.WebScreen
-                        }
-                    )
-
-                    val registeredFlows by TaskSystem.taskFlowsFlow.collectAsStateWithLifecycle()
-                    registeredFlows.forEach { registeredFlow ->
-                        key(registeredFlow.id) {
-                            val hidden by registeredFlow.hidden.collectAsStateWithLifecycle()
-                            if (!hidden) {
-                                val flowTasks by registeredFlow.tasksFlow.collectAsStateWithLifecycle()
-                                val flowLogOutput = registeredFlow.logOutput?.collectAsStateWithLifecycle()?.value
-                                TitleTaskFlowDialog(
-                                    title = resolveAndroidString(registeredFlow.title).text,
-                                    tasks = flowTasks,
-                                    onCancel = {
-                                        registeredFlow.onCancel()
-                                    },
-                                    onHide = if (registeredFlow.hideable) {
-                                        { TaskSystem.setFlowHidden(registeredFlow.id, true) }
-                                    } else null,
-                                    logOutput = flowLogOutput
-                                )
-                            }
-                        }
+                MainScreen(
+                    screenBackStackModel = screenBackStackModel,
+                    eventViewModel = eventViewModel,
+                    modpackImportViewModel = modpackImportViewModel,
+                    modifyVersionViewModel = modifyVersionViewModel,
+                    submitError = {
+                        errorViewModel.showError(it)
                     }
+                )
 
-                    val textInputRequest by TaskSystem.textInputRequest.collectAsStateWithLifecycle()
-                    textInputRequest?.let { request ->
-                        TextInputRequestDialog(request)
+                //启动游戏操作流程
+                LaunchGameOperation(
+                    activity = this@MainActivity,
+                    eventViewModel = eventViewModel,
+                    launchGameViewModel = launchGameViewModel,
+                    exitActivity = {
+                        this@MainActivity.finish()
+                    },
+                    ensureVulkanSupported = vulkanCheckerViewModel::ensureSupported,
+                    submitError = {
+                        errorViewModel.showError(it)
+                    },
+                    toAccountManageScreen = { menu ->
+                        screenBackStackModel.mainScreen.navigateTo(
+                            screenKey = NestedNavKey.AccountManager(menu),
+                            useClassEquality = true
+                        )
+                    },
+                    toVersionManageScreen = {
+                        screenBackStackModel.mainScreen.removeAndNavigateTo(
+                            remove = NestedNavKey.VersionSettings::class,
+                            screenKey = NormalNavKey.VersionsManager
+                        )
+                    },
+                    navigateToWeb = { url ->
+                        screenBackStackModel.mainScreen.backStack.navigateToWeb(url)
+                    },
+                    backToMain = {
+                        screenBackStackModel.mainScreen.clearWith(NormalNavKey.LauncherMain)
+                    },
+                    checkIfInWebScreen = {
+                        screenBackStackModel.mainScreen.currentKey is NormalNavKey.WebScreen
+                    }
+                )
+
+                val registeredFlows by TaskSystem.taskFlowsFlow.collectAsStateWithLifecycle()
+                registeredFlows.forEach { registeredFlow ->
+                    key(registeredFlow.id) {
+                        val hidden by registeredFlow.hidden.collectAsStateWithLifecycle()
+                        if (!hidden) {
+                            val flowTasks by registeredFlow.tasksFlow.collectAsStateWithLifecycle()
+                            val flowLogOutput = registeredFlow.logOutput?.collectAsStateWithLifecycle()?.value
+                            TitleTaskFlowDialog(
+                                title = resolveAndroidString(registeredFlow.title).text,
+                                tasks = flowTasks,
+                                onCancel = {
+                                    registeredFlow.onCancel()
+                                },
+                                onHide = if (registeredFlow.hideable) {
+                                    { TaskSystem.setFlowHidden(registeredFlow.id, true) }
+                                } else null,
+                                logOutput = flowLogOutput
+                            )
+                        }
                     }
                 }
 
-                // Sponsorship popup disabled in NS Launcher
+                val textInputRequest by TaskSystem.textInputRequest.collectAsStateWithLifecycle()
+                textInputRequest?.let { request ->
+                    TextInputRequestDialog(request)
+                }
 
                 ModpackImportOperation(
                     operation = modpackImportViewModel.importOperation,
@@ -513,25 +486,7 @@ class MainActivity : BaseAppCompatActivity() {
                     }
                 )
 
-                //检查更新操作流程
-                LauncherUpgradeOperation(
-                    operation = launcherUpgradeViewModel.operation,
-                    onChanged = { launcherUpgradeViewModel.operation = it },
-                    onIgnoredClick = { ver ->
-                        UpgradePrefs.lastIgnoredVersion = ver
-                    },
-                    onLinkClick = { eventViewModel.sendEvent(EventViewModel.Event.OpenLink(it)) }
-                )
-
-                //当月赞助者对话框 / 上月赞助者结算报告
-                SponsorsDialog(
-                    viewModel = sponsorsViewModel,
-                    onSupportClick = {
-                        eventViewModel.sendEvent(EventViewModel.Event.OpenLink(URL_SUPPORT))
-                    }
-                )
-
-                //版本修改操作流程
+                //版本修改操作流程 (Update & Sponsor popups removed for lean performance)
                 ModifyVersionOperation(
                     operation = modifyVersionViewModel.installOperation,
                     changeOperation = { modifyVersionViewModel.installOperation = it },

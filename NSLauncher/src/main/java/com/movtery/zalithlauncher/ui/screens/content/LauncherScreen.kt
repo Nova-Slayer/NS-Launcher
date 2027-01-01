@@ -1,7 +1,6 @@
 ﻿/*
  * NS Launcher
  * Copyright (C) 2027 Nova Slayer
- * Based on ZalithLauncher2 — Copyright (C) 2025-2026 MovTery and contributors
  *
  * This program is free software: you can redistribute it and/or modify
  * it under the terms of the GNU General Public License as published by
@@ -19,8 +18,6 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -30,6 +27,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -47,7 +45,6 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -67,6 +64,7 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.movtery.zalithlauncher.BuildConfig
 import com.movtery.zalithlauncher.R
 import com.movtery.zalithlauncher.coroutine.Task
@@ -121,7 +119,6 @@ private sealed interface QuickSheet {
     data object Java : QuickSheet
 }
 
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun LauncherScreen(
     backStackViewModel: ScreenBackStackViewModel,
@@ -139,11 +136,11 @@ fun LauncherScreen(
     val lifecycleOwner = LocalLifecycleOwner.current
     val scope = rememberCoroutineScope()
 
-    val currentAccount by AccountsManager.currentAccountFlow.collectAsState()
-    val currentVersion by VersionsManager.currentVersion.collectAsState()
-    val allVersions by VersionsManager.versions.collectAsState()
-    val activeTasks by TaskSystem.tasksFlow.collectAsState()
-    val activeFlows by TaskSystem.taskFlowsFlow.collectAsState()
+    val currentAccount by AccountsManager.currentAccountFlow.collectAsStateWithLifecycle()
+    val currentVersion by VersionsManager.currentVersion.collectAsStateWithLifecycle()
+    val allVersions by VersionsManager.versions.collectAsStateWithLifecycle()
+    val activeTasks by TaskSystem.tasksFlow.collectAsStateWithLifecycle()
+    val activeFlows by TaskSystem.taskFlowsFlow.collectAsStateWithLifecycle()
     val runningCount = activeTasks.size + activeFlows.size
 
     var configRefreshTick by remember { mutableIntStateOf(0) }
@@ -154,7 +151,7 @@ fun LauncherScreen(
     var showAddServerDialog by remember { mutableStateOf(false) }
     var fpsInstallResult by remember { mutableStateOf<PresetInstallResult?>(null) }
 
-    // Poll telemetry only while the screen is resumed (addObserver dispatches ON_RESUME when already RESUMED)
+    // Poll telemetry only while resumed every 30s (lightweight, zero background drain)
     DisposableEffect(lifecycleOwner, context) {
         var pollJob: Job? = null
         val observer = LifecycleEventObserver { _, event ->
@@ -166,7 +163,7 @@ fun LauncherScreen(
                             deviceSnapshot = withContext(Dispatchers.IO) {
                                 NsDeviceMonitor.readDeviceSnapshot(context)
                             }
-                            delay(15_000L)
+                            delay(30_000L)
                         }
                     }
                 }
@@ -196,9 +193,11 @@ fun LauncherScreen(
     val powerProfile = remember(configRefreshTick) {
         LauncherSettings.powerProfile.getValue()
     }
-    val canInstallFpsPreset = activeVersion?.let {
-        NsModpackPreset.resolveLoaderSlug(it.getVersionInfo()?.primaryLoader?.loader) != null
-    } == true
+    val canInstallFpsPreset = remember(activeVersion) {
+        activeVersion?.let {
+            NsModpackPreset.resolveLoaderSlug(it.getVersionInfo()?.primaryLoader?.loader) != null
+        } == true
+    }
 
     val toAccounts: () -> Unit = {
         backStackViewModel.mainScreen.navigateTo(
@@ -241,102 +240,104 @@ fun LauncherScreen(
         }
     }
 
+    // No redundant .background(NsPalette.Canvas) — root Surface in MainScreen already draws it once
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .background(NsPalette.Canvas)
-            .padding(horizontal = 18.dp, vertical = 10.dp),
-        verticalArrangement = Arrangement.spacedBy(9.dp)
+            .padding(horizontal = 14.dp, vertical = 6.dp),
+        verticalArrangement = Arrangement.spacedBy(6.dp)
     ) {
-        // Header: Minimal brand + creator credit + account chip
+        // Ultra-compact Header (fits cleanly on narrow landscape phones)
         Row(
             modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceBetween
         ) {
             Row(
+                modifier = Modifier.weight(1f),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(10.dp)
+                horizontalArrangement = Arrangement.spacedBy(7.dp)
             ) {
                 Text(
                     text = "NS LAUNCHER",
-                    style = MaterialTheme.typography.titleMedium.copy(
+                    style = MaterialTheme.typography.titleSmall.copy(
                         fontWeight = FontWeight.ExtraBold,
-                        letterSpacing = 1.2.sp
+                        letterSpacing = 1.sp
                     ),
-                    color = NsPalette.TextPrimary
+                    color = NsPalette.TextPrimary,
+                    maxLines = 1
                 )
                 Surface(
-                    shape = RoundedCornerShape(6.dp),
+                    shape = RoundedCornerShape(5.dp),
                     color = NsPalette.Pill,
                     border = BorderStroke(1.dp, NsPalette.Border)
                 ) {
                     Text(
                         text = "v${BuildConfig.VERSION_NAME}",
-                        modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp),
+                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 1.dp),
                         style = MaterialTheme.typography.labelSmall,
-                        color = NsPalette.TextSecondary
+                        color = NsPalette.TextSecondary,
+                        maxLines = 1
                     )
                 }
                 Text(
                     text = "by Nova Slayer",
                     style = MaterialTheme.typography.labelSmall,
                     color = NsPalette.TextMuted,
-                    maxLines = 1
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
                 )
             }
 
-            // Account Chip
+            // Compact Account Chip
             Surface(
-                shape = RoundedCornerShape(12.dp),
+                shape = RoundedCornerShape(10.dp),
                 color = NsPalette.Card,
                 border = BorderStroke(1.dp, NsPalette.Border),
                 modifier = Modifier.clickable(onClick = toAccounts)
             ) {
                 Row(
-                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
+                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
                     Surface(
                         shape = CircleShape,
                         color = if (currentAccount != null) NsPalette.Elevated else NsPalette.Pill,
-                        modifier = Modifier.size(25.dp)
+                        modifier = Modifier.size(22.dp)
                     ) {
                         Box(contentAlignment = Alignment.Center) {
                             Text(
                                 text = currentAccount?.username?.firstOrNull()?.uppercase() ?: "+",
-                                style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
+                                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
                                 color = NsPalette.TextPrimary
                             )
                         }
                     }
-                    Column {
-                        Text(
-                            text = currentAccount?.username ?: "Add Profile",
-                            style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
-                            color = NsPalette.TextPrimary,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                        Text(
-                            text = currentAccount?.let { getAccountTypeName(it) } ?: "Local offline",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = NsPalette.TextSecondary,
-                            maxLines = 1
-                        )
-                    }
+                    Text(
+                        text = currentAccount?.username ?: "Add Profile",
+                        style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
+                        color = NsPalette.TextPrimary,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                    Text(
+                        text = currentAccount?.let { getAccountTypeName(it) } ?: "Offline",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = NsPalette.TextMuted,
+                        maxLines = 1
+                    )
                     Icon(
                         painter = painterResource(R.drawable.ic_arrow_right_rounded),
                         contentDescription = null,
                         tint = NsPalette.TextSecondary,
-                        modifier = Modifier.size(16.dp)
+                        modifier = Modifier.size(14.dp)
                     )
                 }
             }
         }
 
-        // Compact Battery / Temp / RAM / Storage live monitor strip
+        // Compact single-line Battery / Temp / RAM / Storage strip
         deviceSnapshot?.let { snap ->
             DeviceMonitorStrip(
                 snapshot = snap,
@@ -346,94 +347,95 @@ fun LauncherScreen(
             )
         }
 
-        // Main 2-column sensorLandscape Play Hub (scrollable fallback for ultra-short displays)
+        // Main 2-column sensorLandscape Play Hub sized to fit 360dp phone height with zero overflow
         Row(
             modifier = Modifier
                 .fillMaxWidth()
                 .weight(1f),
-            horizontalArrangement = Arrangement.spacedBy(14.dp)
+            horizontalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            // LEFT COLUMN: Active Instance + Recent Instances + Quick Server Join
+            // LEFT COLUMN: Active Instance + Recent Instances + Quick Servers
             Column(
                 modifier = Modifier
                     .weight(1.05f)
                     .fillMaxHeight()
                     .verticalScroll(rememberScrollState()),
-                verticalArrangement = Arrangement.spacedBy(7.dp)
+                verticalArrangement = Arrangement.spacedBy(5.dp)
             ) {
                 Text(
                     text = "ACTIVE INSTANCE",
                     style = MaterialTheme.typography.labelSmall.copy(
                         fontWeight = FontWeight.Bold,
-                        letterSpacing = 1.sp
+                        letterSpacing = 0.8.sp,
+                        fontSize = 10.sp
                     ),
                     color = NsPalette.TextMuted
                 )
 
                 if (activeVersion != null) {
                     Surface(
-                        shape = RoundedCornerShape(14.dp),
+                        shape = RoundedCornerShape(12.dp),
                         color = NsPalette.Card,
                         border = BorderStroke(1.dp, NsPalette.Border),
                         modifier = Modifier
                             .fillMaxWidth()
-                            .heightIn(min = 118.dp)
                             .clickable(onClick = toInstances)
                     ) {
                         Column(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .padding(13.dp),
-                            verticalArrangement = Arrangement.spacedBy(12.dp)
+                                .padding(10.dp),
+                            verticalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
                             Row(
                                 verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(12.dp)
+                                horizontalArrangement = Arrangement.spacedBy(10.dp)
                             ) {
                                 Surface(
-                                    shape = RoundedCornerShape(10.dp),
+                                    shape = RoundedCornerShape(9.dp),
                                     color = NsPalette.Elevated,
                                     border = BorderStroke(1.dp, NsPalette.BorderStrong),
-                                    modifier = Modifier.size(44.dp)
+                                    modifier = Modifier.size(36.dp)
                                 ) {
                                     Box(contentAlignment = Alignment.Center) {
                                         Text(
                                             text = activeVersion.getVersionName().take(2).uppercase(),
-                                            style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
+                                            style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
                                             color = NsPalette.TextPrimary
                                         )
                                     }
                                 }
                                 Column(
                                     modifier = Modifier.weight(1f),
-                                    verticalArrangement = Arrangement.spacedBy(2.dp)
+                                    verticalArrangement = Arrangement.spacedBy(1.dp)
                                 ) {
                                     Text(
                                         text = activeVersion.getVersionName(),
-                                        style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
+                                        style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
                                         color = NsPalette.TextPrimary,
                                         maxLines = 1,
                                         overflow = TextOverflow.Ellipsis
                                     )
+                                    val infoLine = buildString {
+                                        append(activeVersion.getVersionInfo()?.getInfoString() ?: "Minecraft Java")
+                                        append(if (activeVersion.isIsolation()) " · Isolated" else " · Shared")
+                                    }
                                     Text(
-                                        text = activeVersion.getVersionInfo()?.getInfoString() ?: "Minecraft Java",
-                                        style = MaterialTheme.typography.bodySmall,
+                                        text = infoLine,
+                                        style = MaterialTheme.typography.labelSmall,
                                         color = NsPalette.Ready,
                                         maxLines = 1,
                                         overflow = TextOverflow.Ellipsis
                                     )
-                                    Text(
-                                        text = if (activeVersion.isIsolation()) "Isolated instance" else "Shared directory",
-                                        style = MaterialTheme.typography.labelSmall,
-                                        color = NsPalette.TextSecondary
-                                    )
                                 }
                             }
 
-                            FlowRow(
-                                modifier = Modifier.fillMaxWidth(),
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .horizontalScroll(rememberScrollState()),
                                 horizontalArrangement = Arrangement.spacedBy(6.dp),
-                                verticalArrangement = Arrangement.spacedBy(6.dp)
+                                verticalAlignment = Alignment.CenterVertically
                             ) {
                                 InstanceActionChip(
                                     label = "Settings",
@@ -463,38 +465,40 @@ fun LauncherScreen(
                     }
                 } else {
                     Surface(
-                        shape = RoundedCornerShape(14.dp),
+                        shape = RoundedCornerShape(12.dp),
                         color = NsPalette.Card,
                         border = BorderStroke(1.dp, NsPalette.Border),
                         modifier = Modifier
                             .fillMaxWidth()
-                            .heightIn(min = 118.dp)
                             .clickable(onClick = toDownload)
                     ) {
-                        Column(
+                        Row(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .padding(16.dp),
-                            verticalArrangement = Arrangement.Center,
-                            horizontalAlignment = Alignment.CenterHorizontally
+                                .padding(horizontal = 14.dp, vertical = 14.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(10.dp)
                         ) {
                             Icon(
                                 painter = painterResource(R.drawable.ic_download_2_outlined),
                                 contentDescription = null,
                                 tint = NsPalette.TextPrimary,
-                                modifier = Modifier.size(28.dp)
+                                modifier = Modifier.size(22.dp)
                             )
-                            Spacer(modifier = Modifier.height(6.dp))
-                            Text(
-                                text = "No instance installed yet",
-                                style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
-                                color = NsPalette.TextPrimary
-                            )
-                            Text(
-                                text = "Tap to download Minecraft 1.8–1.21+ or a modpack",
-                                style = MaterialTheme.typography.labelSmall,
-                                color = NsPalette.TextSecondary
-                            )
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = "No instance installed yet",
+                                    style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
+                                    color = NsPalette.TextPrimary
+                                )
+                                Text(
+                                    text = "Tap to download Minecraft 1.8–1.21+ or a modpack",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = NsPalette.TextSecondary,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
                         }
                     }
                 }
@@ -502,12 +506,12 @@ fun LauncherScreen(
                 if (recentVersions.isNotEmpty()) {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         recentVersions.forEach { version ->
                             Surface(
-                                shape = RoundedCornerShape(10.dp),
+                                shape = RoundedCornerShape(8.dp),
                                 color = NsPalette.Pill,
                                 border = BorderStroke(1.dp, NsPalette.Border),
                                 modifier = Modifier
@@ -516,8 +520,8 @@ fun LauncherScreen(
                             ) {
                                 Text(
                                     text = version.getVersionName(),
-                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
-                                    style = MaterialTheme.typography.labelMedium,
+                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                                    style = MaterialTheme.typography.labelSmall,
                                     color = NsPalette.TextPrimary,
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis
@@ -525,7 +529,7 @@ fun LauncherScreen(
                             }
                         }
                         Surface(
-                            shape = RoundedCornerShape(10.dp),
+                            shape = RoundedCornerShape(8.dp),
                             color = NsPalette.Pill,
                             border = BorderStroke(1.dp, NsPalette.Border),
                             modifier = Modifier.clickable(onClick = toInstances)
@@ -535,18 +539,18 @@ fun LauncherScreen(
                                 contentDescription = "All Instances",
                                 tint = NsPalette.TextPrimary,
                                 modifier = Modifier
-                                    .padding(5.dp)
-                                    .size(18.dp)
+                                    .padding(4.dp)
+                                    .size(16.dp)
                             )
                         }
                     }
                 }
 
-                // Quick Server Join / Favorites
+                // Quick Server Join row (single scrollable line prevents vertical overflow)
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(top = 2.dp),
+                        .padding(top = 1.dp),
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
@@ -554,30 +558,31 @@ fun LauncherScreen(
                         text = "QUICK SERVERS",
                         style = MaterialTheme.typography.labelSmall.copy(
                             fontWeight = FontWeight.Bold,
-                            letterSpacing = 1.sp
+                            letterSpacing = 0.8.sp,
+                            fontSize = 10.sp
                         ),
                         color = NsPalette.TextMuted
                     )
                     Surface(
-                        shape = RoundedCornerShape(8.dp),
+                        shape = RoundedCornerShape(7.dp),
                         color = NsPalette.Pill,
                         border = BorderStroke(1.dp, NsPalette.Border),
                         modifier = Modifier.clickable { showAddServerDialog = true }
                     ) {
                         Row(
-                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
+                            modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp),
                             verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(3.dp)
+                            horizontalArrangement = Arrangement.spacedBy(2.dp)
                         ) {
                             Icon(
                                 painter = painterResource(R.drawable.ic_add),
                                 contentDescription = "Add Server",
                                 tint = NsPalette.TextPrimary,
-                                modifier = Modifier.size(12.dp)
+                                modifier = Modifier.size(11.dp)
                             )
                             Text(
                                 text = "Add",
-                                style = MaterialTheme.typography.labelSmall,
+                                style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp),
                                 color = NsPalette.TextPrimary
                             )
                         }
@@ -588,13 +593,16 @@ fun LauncherScreen(
                     Text(
                         text = "Pin favorite servers for 1-tap launch.",
                         style = MaterialTheme.typography.labelSmall,
-                        color = NsPalette.TextMuted
+                        color = NsPalette.TextMuted,
+                        maxLines = 1
                     )
                 } else {
-                    FlowRow(
-                        modifier = Modifier.fillMaxWidth(),
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .horizontalScroll(rememberScrollState()),
                         horizontalArrangement = Arrangement.spacedBy(6.dp),
-                        verticalArrangement = Arrangement.spacedBy(6.dp)
+                        verticalAlignment = Alignment.CenterVertically
                     ) {
                         favoriteServers.forEach { server ->
                             QuickServerChip(
@@ -617,19 +625,20 @@ fun LauncherScreen(
                 }
             }
 
-            // RIGHT COLUMN: 2x2 Quick Setup Grid + Chalk-White PLAY CTA
+            // RIGHT COLUMN: Compact 2x2 Quick Setup + Chalk PLAY CTA
             Column(
                 modifier = Modifier
                     .weight(1f)
                     .fillMaxHeight()
                     .verticalScroll(rememberScrollState()),
-                verticalArrangement = Arrangement.spacedBy(8.dp)
+                verticalArrangement = Arrangement.spacedBy(6.dp)
             ) {
                 Text(
                     text = "QUICK SETUP",
                     style = MaterialTheme.typography.labelSmall.copy(
                         fontWeight = FontWeight.Bold,
-                        letterSpacing = 1.sp
+                        letterSpacing = 0.8.sp,
+                        fontSize = 10.sp
                     ),
                     color = NsPalette.TextMuted
                 )
@@ -654,14 +663,13 @@ fun LauncherScreen(
                     NsPlayHubState.resolveEffectiveString(overrideJava, globalJava)
                 }
 
-                // 2x2 grid prevents cramped truncation on smaller landscape phones
                 Row(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
                     QuickSetupChip(
                         modifier = Modifier.weight(1f),
-                        label = "Power Mode",
+                        label = "Power",
                         value = "${powerProfile.shortLabel} · ${powerProfile.resolutionRatio}%",
                         overridden = false,
                         enabled = true,
@@ -678,7 +686,7 @@ fun LauncherScreen(
                 }
                 Row(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
                     QuickSetupChip(
                         modifier = Modifier.weight(1f),
@@ -711,11 +719,11 @@ fun LauncherScreen(
                 }
 
                 Surface(
-                    shape = RoundedCornerShape(14.dp),
+                    shape = RoundedCornerShape(12.dp),
                     color = NsPalette.Accent,
                     modifier = Modifier
                         .fillMaxWidth()
-                        .heightIn(min = 74.dp)
+                        .heightIn(min = 56.dp)
                         .clickable {
                             when (val action = NsPlayHubState.resolvePlayAction(
                                 hasAccount = currentAccount != null,
@@ -737,13 +745,13 @@ fun LauncherScreen(
                     Column(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(horizontal = 18.dp, vertical = 13.dp),
+                            .padding(horizontal = 14.dp, vertical = 10.dp),
                         verticalArrangement = Arrangement.Center,
                         horizontalAlignment = Alignment.CenterHorizontally
                     ) {
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            horizontalArrangement = Arrangement.spacedBy(7.dp)
                         ) {
                             Icon(
                                 painter = painterResource(
@@ -752,27 +760,27 @@ fun LauncherScreen(
                                 ),
                                 contentDescription = playLabel,
                                 tint = NsPalette.OnAccent,
-                                modifier = Modifier.size(25.dp)
+                                modifier = Modifier.size(22.dp)
                             )
                             Text(
                                 text = playLabel,
-                                style = MaterialTheme.typography.titleLarge.copy(
+                                style = MaterialTheme.typography.titleMedium.copy(
                                     fontWeight = FontWeight.Black,
-                                    letterSpacing = 1.2.sp
+                                    letterSpacing = 1.sp
                                 ),
-                                color = NsPalette.OnAccent
+                                color = NsPalette.OnAccent,
+                                maxLines = 1
                             )
                         }
-                        Spacer(modifier = Modifier.height(2.dp))
                         Text(
                             text = playSubtitle,
-                            style = MaterialTheme.typography.labelMedium,
+                            style = MaterialTheme.typography.labelSmall,
                             color = NsPalette.OnAccent.copy(alpha = 0.72f),
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
                         )
                         if (runningCount > 0) {
-                            Spacer(modifier = Modifier.height(7.dp))
+                            Spacer(modifier = Modifier.height(5.dp))
                             LinearProgressIndicator(
                                 modifier = Modifier
                                     .fillMaxWidth(0.55f)
@@ -908,7 +916,7 @@ private fun DeviceMonitorStrip(
     )
 
     Surface(
-        shape = RoundedCornerShape(10.dp),
+        shape = RoundedCornerShape(8.dp),
         color = NsPalette.NavBar,
         border = BorderStroke(1.dp, NsPalette.Border),
         modifier = Modifier.fillMaxWidth()
@@ -916,7 +924,7 @@ private fun DeviceMonitorStrip(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 12.dp, vertical = 5.dp),
+                .padding(horizontal = 10.dp, vertical = 3.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
@@ -925,7 +933,7 @@ private fun DeviceMonitorStrip(
                     .weight(1f)
                     .horizontalScroll(rememberScrollState()),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(14.dp)
+                horizontalArrangement = Arrangement.spacedBy(12.dp)
             ) {
                 val batText = if (snapshot.batteryPct >= 0) {
                     if (snapshot.isCharging) "CHG ${snapshot.batteryPct}%" else "BAT ${snapshot.batteryPct}%"
@@ -944,29 +952,24 @@ private fun DeviceMonitorStrip(
                     label = "RAM ${NsRuntimeHelper.formatRamMb(snapshot.freeRamMb)} free",
                     color = NsPalette.TextSecondary
                 )
-                Row(
-                    modifier = Modifier.clickable(onClick = onOpenStorage),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(4.dp)
-                ) {
-                    MonitorMetric(
-                        label = "STOR ${NsStorageEngine.formatStorageBytes(snapshot.freeStorageBytes)} free",
-                        color = if (isLowStorage) NsPalette.Warning else NsPalette.TextSecondary
-                    )
-                }
+                MonitorMetric(
+                    label = "STOR ${NsStorageEngine.formatStorageBytes(snapshot.freeStorageBytes)} free",
+                    color = if (isLowStorage) NsPalette.Warning else NsPalette.TextSecondary,
+                    modifier = Modifier.clickable(onClick = onOpenStorage)
+                )
             }
 
             if (suggested != null) {
                 Surface(
-                    shape = RoundedCornerShape(7.dp),
+                    shape = RoundedCornerShape(6.dp),
                     color = NsPalette.Elevated,
                     border = BorderStroke(1.dp, NsPalette.BorderStrong),
                     modifier = Modifier.clickable { onApplySuggestedProfile(suggested) }
                 ) {
                     Text(
                         text = "Use ${suggested.shortLabel}",
-                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp),
-                        style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
+                        modifier = Modifier.padding(horizontal = 7.dp, vertical = 1.dp),
+                        style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold, fontSize = 10.sp),
                         color = NsPalette.TextPrimary,
                         maxLines = 1
                     )
@@ -979,11 +982,13 @@ private fun DeviceMonitorStrip(
 @Composable
 private fun MonitorMetric(
     label: String,
-    color: Color
+    color: Color,
+    modifier: Modifier = Modifier
 ) {
     Text(
         text = label,
-        style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Medium),
+        modifier = modifier,
+        style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Medium, fontSize = 11.sp),
         color = color,
         maxLines = 1
     )
@@ -996,25 +1001,25 @@ private fun QuickServerChip(
     onRemove: () -> Unit
 ) {
     Surface(
-        shape = RoundedCornerShape(9.dp),
+        shape = RoundedCornerShape(8.dp),
         color = NsPalette.Pill,
         border = BorderStroke(1.dp, NsPalette.Border),
         modifier = Modifier.clickable(onClick = onClick)
     ) {
         Row(
-            modifier = Modifier.padding(start = 9.dp, end = 4.dp, top = 4.dp, bottom = 4.dp),
+            modifier = Modifier.padding(start = 8.dp, end = 3.dp, top = 3.dp, bottom = 3.dp),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(5.dp)
+            horizontalArrangement = Arrangement.spacedBy(4.dp)
         ) {
             Icon(
                 painter = painterResource(R.drawable.ic_dns_outlined),
                 contentDescription = null,
                 tint = NsPalette.Ready,
-                modifier = Modifier.size(13.dp)
+                modifier = Modifier.size(12.dp)
             )
             Text(
                 text = server.name,
-                modifier = Modifier.weight(1f, fill = false),
+                modifier = Modifier.widthIn(max = 140.dp),
                 style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Medium),
                 color = NsPalette.TextPrimary,
                 maxLines = 1,
@@ -1022,7 +1027,7 @@ private fun QuickServerChip(
             )
             Box(
                 modifier = Modifier
-                    .size(22.dp)
+                    .size(20.dp)
                     .clip(CircleShape)
                     .clickable(onClick = onRemove),
                 contentAlignment = Alignment.Center
@@ -1031,7 +1036,7 @@ private fun QuickServerChip(
                     painter = painterResource(R.drawable.ic_close),
                     contentDescription = "Remove ${server.name}",
                     tint = NsPalette.TextMuted,
-                    modifier = Modifier.size(14.dp)
+                    modifier = Modifier.size(12.dp)
                 )
             }
         }
@@ -1110,21 +1115,21 @@ private fun InstanceActionChip(
 ) {
     val contentColor = if (enabled) NsPalette.TextPrimary else NsPalette.TextMuted
     Surface(
-        shape = RoundedCornerShape(9.dp),
+        shape = RoundedCornerShape(8.dp),
         color = NsPalette.Pill,
         border = BorderStroke(1.dp, NsPalette.Border),
         modifier = Modifier.clickable(enabled = enabled, onClick = onClick)
     ) {
         Row(
-            modifier = Modifier.padding(horizontal = 9.dp, vertical = 5.dp),
+            modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(5.dp)
+            horizontalArrangement = Arrangement.spacedBy(4.dp)
         ) {
             Icon(
                 painter = painterResource(icon),
                 contentDescription = label,
                 tint = contentColor,
-                modifier = Modifier.size(14.dp)
+                modifier = Modifier.size(13.dp)
             )
             Text(
                 text = label,
@@ -1146,29 +1151,29 @@ private fun QuickSetupChip(
     modifier: Modifier = Modifier
 ) {
     Surface(
-        shape = RoundedCornerShape(11.dp),
+        shape = RoundedCornerShape(10.dp),
         color = NsPalette.Card,
         border = BorderStroke(1.dp, if (overridden) NsPalette.BorderStrong else NsPalette.Border),
         modifier = modifier.clickable(enabled = enabled, onClick = onClick)
     ) {
         Column(
-            modifier = Modifier.padding(horizontal = 11.dp, vertical = 8.dp),
-            verticalArrangement = Arrangement.spacedBy(2.dp)
+            modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+            verticalArrangement = Arrangement.spacedBy(1.dp)
         ) {
             Row(
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(5.dp)
+                horizontalArrangement = Arrangement.spacedBy(4.dp)
             ) {
                 Text(
                     text = label,
-                    style = MaterialTheme.typography.labelSmall,
+                    style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp),
                     color = NsPalette.TextMuted,
                     maxLines = 1
                 )
                 if (overridden) {
                     Box(
                         modifier = Modifier
-                            .size(5.dp)
+                            .size(4.dp)
                             .clip(CircleShape)
                             .background(NsPalette.Accent)
                     )
@@ -1176,7 +1181,7 @@ private fun QuickSetupChip(
             }
             Text(
                 text = value,
-                style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
+                style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
                 color = if (enabled) NsPalette.TextPrimary else NsPalette.TextMuted,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis

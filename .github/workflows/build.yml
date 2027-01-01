@@ -7,6 +7,7 @@ on:
       - feat/ns-launcher-v1.1
       - feat/ns-launcher-v1.2
       - feat/ns-launcher-v1.3
+      - feat/ns-launcher-v1.4
     tags:
       - 'v*'
   workflow_dispatch:

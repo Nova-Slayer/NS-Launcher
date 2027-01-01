@@ -66,7 +66,7 @@ fun MoreHubScreen(
         HubTile("Multiplayer", "LAN relay (Terracotta)", R.drawable.ic_group_filled, onOpenMultiplayer),
         HubTile("Controls Editor", "Custom touch layouts", R.drawable.ic_videogame_asset_outlined, onOpenControlsEditor),
         HubTile("Logs & Crashes", "Browse launcher logs", R.drawable.ic_terminal_outlined, onOpenLogs),
-        HubTile("About & Licenses", "Nova Slayer · GPL-3.0", R.drawable.ic_info_outlined, onOpenAbout),
+        HubTile("About", "Nova Slayer · Discord · YouTube", R.drawable.ic_info_outlined, onOpenAbout),
     )
 
     Column(
@@ -90,7 +90,7 @@ fun MoreHubScreen(
                 border = BorderStroke(1.dp, NsPalette.Border)
             ) {
                 Text(
-                    text = "NS Launcher v${BuildConfig.VERSION_NAME} · Designed by Nova Slayer",
+                    text = "v${BuildConfig.VERSION_NAME} · by Nova Slayer",
                     modifier = Modifier.padding(horizontal = 9.dp, vertical = 3.dp),
                     style = MaterialTheme.typography.labelSmall,
                     color = NsPalette.TextSecondary,

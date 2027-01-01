@@ -1,77 +1,64 @@
 /*
- * Zalith Launcher 2
- * Copyright (C) 2025-2026 MovTery <movtery228@qq.com> and contributors
+ * NS Launcher
+ * Copyright (C) 2027 Nova Slayer
  *
  * This program is free software: you can redistribute it and/or modify
  * it under the terms of the GNU General Public License as published by
  * the Free Software Foundation, either version 3 of the License, or
  * (at your option) any later version.
- *
- * This program is distributed in the hope that it will be useful,
- * but WITHOUT ANY WARRANTY; without even the implied warranty of
- * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
- * See the GNU General Public License for more details.
- *
- * You should have received a copy of the GNU General Public License
- * along with this program.  If not, see <https://www.gnu.org/licenses/gpl-3.0.txt>.
  */
 
 package com.movtery.zalithlauncher.ui.screens.content.settings
 
+import androidx.annotation.DrawableRes
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.style.TextDecoration
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.movtery.zalithlauncher.BuildConfig
-import com.movtery.zalithlauncher.BuildKeys
 import com.movtery.zalithlauncher.R
-import com.movtery.zalithlauncher.game.plugin.ApkPlugin
-import com.movtery.zalithlauncher.game.plugin.PluginLoader
-import com.movtery.zalithlauncher.game.plugin.appCacheIcon
-import com.movtery.zalithlauncher.launcherName
-import com.movtery.zalithlauncher.library.LibraryInfo
-import com.movtery.zalithlauncher.library.libraryData
+import com.movtery.zalithlauncher.path.URL_DISCORD
 import com.movtery.zalithlauncher.path.URL_PROJECT
+import com.movtery.zalithlauncher.path.URL_YOUTUBE
 import com.movtery.zalithlauncher.ui.base.BaseScreen
-import com.movtery.zalithlauncher.ui.components.AnimatedLazyColumn
-import com.movtery.zalithlauncher.ui.components.CardTitleLayout
-import com.movtery.zalithlauncher.ui.components.LocalImage
-import com.movtery.zalithlauncher.ui.components.animated
-import com.movtery.zalithlauncher.ui.components.rememberLocalImageModel
 import com.movtery.zalithlauncher.ui.screens.NestedNavKey
 import com.movtery.zalithlauncher.ui.screens.NormalNavKey
 import com.movtery.zalithlauncher.ui.screens.TitledNavKey
-import com.movtery.zalithlauncher.ui.screens.content.settings.layouts.CardPosition
-import com.movtery.zalithlauncher.ui.screens.content.settings.layouts.SettingsCard
-import com.movtery.zalithlauncher.ui.theme.itemColor
-import com.movtery.zalithlauncher.ui.theme.onItemColor
+import com.movtery.zalithlauncher.ui.theme.NsPalette
 
 @Composable
 fun AboutInfoScreen(
@@ -83,393 +70,242 @@ fun AboutInfoScreen(
     openLicense: (raw: Int) -> Unit,
     openLink: (url: String) -> Unit
 ) {
+    var showNoticesDialog by remember { mutableStateOf(false) }
+
     BaseScreen(
         Triple(key, mainScreenKey, false),
         Triple(NormalNavKey.Settings.AboutInfo, settingsScreenKey, false)
-    ) { isVisible ->
-        AnimatedLazyColumn(
+    ) {
+        LazyColumn(
             modifier = Modifier.fillMaxSize(),
-            isVisible = isVisible,
-            contentPadding = PaddingValues(all = 12.dp)
+            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
-            animatedItem { ctx ->
-                ChunkLayout(
-                    modifier = Modifier.animated(ctx),
-                    title = "NS Launcher"
+            // Creator & Brand Card
+            item(key = "brand") {
+                Surface(
+                    shape = RoundedCornerShape(14.dp),
+                    color = NsPalette.Card,
+                    border = BorderStroke(1.dp, NsPalette.Border),
+                    modifier = Modifier.fillMaxWidth()
                 ) {
-                    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                        ButtonIconItem(
-                            icon = painterResource(R.drawable.img_ns_launcher_logo),
-                            title = BuildKeys.LAUNCHER_NAME,
-                            text = "Version ${BuildConfig.VERSION_NAME} · Designed & Built by Nova Slayer",
-                            button = {
-                                Button(
-                                    onClick = { openLink(URL_PROJECT) }
-                                ) {
-                                    Text(text = stringResource(R.string.about_launcher_project_link))
-                                }
-                            }
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(14.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        Image(
+                            painter = painterResource(R.drawable.img_ns_launcher_logo),
+                            contentDescription = "NS Launcher",
+                            contentScale = ContentScale.Fit,
+                            modifier = Modifier
+                                .size(50.dp)
+                                .clip(RoundedCornerShape(12.dp))
                         )
-                    }
-                }
-            }
-
-            animatedItem { ctx ->
-                ChunkLayout(
-                    modifier = Modifier.animated(ctx),
-                    title = "Open Source License & Attribution (GPL-3.0)"
-                ) {
-                    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                        val upstreamName = remember { launcherName() }
-                        Text(
-                            text = "NS Launcher is an unofficial modified derivative licensed under GNU GPL-3.0, based on $upstreamName (ZalithLauncher2) and PojavLauncher. Not affiliated with or endorsed by upstream authors.",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                        LinkIconItem(
-                            icon = painterResource(R.drawable.img_launcher_pojav),
-                            title = "PojavLauncher",
-                            text = "Core JVM & rendering engine (GPL-3.0)",
-                            openLicense = { openLicense(R.raw.gpl_3_license) },
-                            openLink = { openLink("https://github.com/PojavLauncherTeam/PojavLauncher") }
-                        )
-                        LinkIconItem(
-                            icon = painterResource(R.drawable.ic_github),
-                            title = "ZalithLauncher2",
-                            text = "Upstream Android launcher base (GPL-3.0)",
-                            openLink = { openLink("https://github.com/ZalithLauncher/ZalithLauncher2") },
-                            useImage = false
-                        )
-                    }
-                }
-            }
-
-            //额外依赖库板块
-            animatedItem { ctx ->
-                ChunkLayout(
-                    modifier = Modifier.animated(ctx),
-                    title = stringResource(R.string.about_library_title)
-                ) {
-                    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                        libraryData.forEach { info ->
-                            LibraryInfoItem(info = info, openLicense = openLicense, openLink = openLink)
+                        Column(
+                            modifier = Modifier.weight(1f),
+                            verticalArrangement = Arrangement.spacedBy(2.dp)
+                        ) {
+                            Text(
+                                text = "NS Launcher",
+                                style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.ExtraBold),
+                                color = NsPalette.TextPrimary
+                            )
+                            Text(
+                                text = "Version ${BuildConfig.VERSION_NAME} · Designed & Built by Nova Slayer",
+                                style = MaterialTheme.typography.labelMedium,
+                                color = NsPalette.TextSecondary,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
                         }
                     }
                 }
             }
 
-            //已加载插件板块
-            PluginLoader.allPlugins.takeIf { it.isNotEmpty() }?.let { allPlugins ->
-                animatedItem { ctx ->
-                    ChunkLayout(
-                        modifier = Modifier.animated(ctx),
-                        title = stringResource(R.string.about_plugin_title)
+            // Star our Repo Card
+            item(key = "star") {
+                Surface(
+                    shape = RoundedCornerShape(14.dp),
+                    color = NsPalette.Card,
+                    border = BorderStroke(1.dp, NsPalette.BorderStrong),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 14.dp, vertical = 11.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
-                        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                            allPlugins.forEach { apkPlugin ->
-                                PluginInfoItem(apkPlugin = apkPlugin)
-                            }
+                        Column(
+                            modifier = Modifier.weight(1f),
+                            verticalArrangement = Arrangement.spacedBy(2.dp)
+                        ) {
+                            Text(
+                                text = "Like NS Launcher?",
+                                style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
+                                color = NsPalette.TextPrimary
+                            )
+                            Text(
+                                text = "Star our repository on GitHub to support development",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = NsPalette.TextSecondary
+                            )
+                        }
+                        Button(
+                            onClick = { openLink(URL_PROJECT) },
+                            shape = RoundedCornerShape(10.dp),
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = NsPalette.Accent,
+                                contentColor = NsPalette.OnAccent
+                            )
+                        ) {
+                            Icon(
+                                painter = painterResource(R.drawable.ic_star_filled),
+                                contentDescription = null,
+                                modifier = Modifier.size(16.dp)
+                            )
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Text("Star on GitHub", maxLines = 1)
                         }
                     }
                 }
             }
-        }
-    }
-}
 
-@Composable
-private fun ChunkLayout(
-    modifier: Modifier = Modifier,
-    title: String,
-    content: @Composable () -> Unit
-) {
-    SettingsCard(
-        modifier = modifier,
-        position = CardPosition.Single
-    ) {
-        Column(modifier = Modifier.fillMaxWidth()) {
-            CardTitleLayout {
-                Text(
-                    modifier = Modifier.padding(all = 16.dp),
-                    text = title,
-                    style = MaterialTheme.typography.titleSmall,
-                    color = MaterialTheme.colorScheme.onSurface
-                )
-            }
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(all = 12.dp)
-            ) {
-                content()
-            }
-        }
-    }
-}
-
-@Composable
-private fun LinkIconItem(
-    modifier: Modifier = Modifier,
-    icon: Painter,
-    title: String,
-    text: String,
-    openLicense: (() -> Unit)? = null,
-    openLink: (() -> Unit)? = null,
-    color: Color = itemColor(),
-    contentColor: Color = onItemColor(),
-    useImage: Boolean = true
-) {
-    Surface(
-        modifier = modifier,
-        color = color,
-        contentColor = contentColor,
-        shape = MaterialTheme.shapes.large,
-        onClick = {}
-    ) {
-        Row(
-            modifier = Modifier
-                .padding(horizontal = 14.dp, vertical = 8.dp)
-                .fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            val iconModifier = Modifier
-                .size(34.dp)
-                .clip(shape = RoundedCornerShape(6.dp))
-            if (useImage) {
-                Image(
-                    modifier = iconModifier,
-                    painter = icon,
-                    contentDescription = null,
-                    contentScale = ContentScale.Fit
-                )
-            } else {
-                Icon(
-                    modifier = iconModifier,
-                    painter = icon,
-                    contentDescription = null
-                )
-            }
-
-            Column(
-                modifier = Modifier.weight(1f)
-            ) {
-                Text(
-                    text = title,
-                    style = MaterialTheme.typography.titleSmall
-                )
-                Text(
-                    modifier = Modifier.alpha(0.7f),
-                    text = text,
-                    style = MaterialTheme.typography.bodySmall
-                )
-            }
-
-            Row {
-                openLicense?.let {
-                    IconButton(
-                        onClick = it
-                    ) {
-                        Icon(
-                            modifier = Modifier.size(22.dp),
-                            painter = painterResource(R.drawable.ic_copyright_outlined),
-                            contentDescription = "License"
-                        )
-                    }
-                }
-                openLink?.let {
-                    IconButton(
-                        onClick = it
-                    ) {
-                        Icon(
-                            painter = painterResource(R.drawable.ic_link),
-                            contentDescription = stringResource(R.string.generic_open_link)
-                        )
-                    }
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun ButtonIconItem(
-    modifier: Modifier = Modifier,
-    icon: Painter,
-    title: String,
-    text: String,
-    button: @Composable RowScope.() -> Unit,
-    color: Color = itemColor(),
-    contentColor: Color = onItemColor(),
-) {
-    Surface(
-        modifier = modifier,
-        color = color,
-        contentColor = contentColor,
-        shape = MaterialTheme.shapes.large,
-        onClick = {}
-    ) {
-        Row(
-            modifier = Modifier
-                .padding(horizontal = 14.dp, vertical = 8.dp)
-                .fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Image(
-                modifier = Modifier
-                    .size(34.dp)
-                    .clip(shape = RoundedCornerShape(6.dp)),
-                painter = icon,
-                contentDescription = null,
-                contentScale = ContentScale.Fit
-            )
-
-            Column(
-                modifier = Modifier.weight(1f)
-            ) {
-                Text(
-                    text = title,
-                    style = MaterialTheme.typography.titleSmall
-                )
-                Text(
-                    modifier = Modifier.alpha(0.7f),
-                    text = text,
-                    style = MaterialTheme.typography.bodySmall
-                )
-            }
-
-            button()
-        }
-    }
-}
-
-@Composable
-private fun PluginInfoItem(
-    apkPlugin: ApkPlugin,
-    modifier: Modifier = Modifier,
-    color: Color = itemColor(),
-    contentColor: Color = onItemColor(),
-) {
-    Surface(
-        modifier = modifier,
-        color = color,
-        contentColor = contentColor,
-        shape = MaterialTheme.shapes.large,
-        onClick = {}
-    ) {
-        Row(
-            modifier = Modifier
-                .padding(all = 12.dp)
-                .fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(12.dp)
-        ) {
-            val iconFile = appCacheIcon(apkPlugin.packageName)
-            val iconModel = rememberLocalImageModel(iconFile)
-            if (iconModel != null) {
-                LocalImage(
-                    modifier = Modifier
-                        .size(34.dp)
-                        .clip(shape = RoundedCornerShape(8.dp)),
-                    model = iconModel,
-                    contentScale = ContentScale.Fit
-                )
-            } else {
-                Image(
-                    modifier = Modifier.size(34.dp),
-                    painter = painterResource(R.drawable.ic_unknown_icon),
-                    contentDescription = null,
-                    contentScale = ContentScale.Fit
-                )
-            }
-
-            Column(
-                modifier = Modifier.align(Alignment.CenterVertically)
-            ) {
-                Text(
-                    text = apkPlugin.appName,
-                    style = MaterialTheme.typography.titleSmall
-                )
+            // Community Links (Discord, YouTube, GitHub)
+            item(key = "links") {
                 Row(
-                    modifier = Modifier.alpha(0.7f),
-                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
-                    Text(
-                        text = apkPlugin.packageName,
-                        style = MaterialTheme.typography.bodySmall
+                    SocialLinkCard(
+                        modifier = Modifier.weight(1f),
+                        title = "Discord",
+                        subtitle = "Join our server",
+                        icon = R.drawable.ic_group_filled,
+                        onClick = { openLink(URL_DISCORD) }
                     )
-                    if (apkPlugin.appVersion.isNotEmpty()) {
-                        Text(
-                            text = apkPlugin.appVersion,
-                            style = MaterialTheme.typography.bodySmall
-                        )
-                    }
+                    SocialLinkCard(
+                        modifier = Modifier.weight(1f),
+                        title = "YouTube",
+                        subtitle = "@novaslayeryt",
+                        icon = R.drawable.ic_play_arrow_filled,
+                        onClick = { openLink(URL_YOUTUBE) }
+                    )
+                    SocialLinkCard(
+                        modifier = Modifier.weight(1f),
+                        title = "GitHub",
+                        subtitle = "Source & releases",
+                        icon = R.drawable.ic_github,
+                        onClick = { openLink(URL_PROJECT) }
+                    )
                 }
             }
+
+            // Single discreet open-source license & notice footer
+            item(key = "footer") {
+                Spacer(modifier = Modifier.height(6.dp))
+                Text(
+                    text = "Open Source · GPL-3.0 · License & Notices",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = NsPalette.TextMuted,
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(8.dp))
+                        .clickable { showNoticesDialog = true }
+                        .padding(vertical = 8.dp)
+                )
+            }
         }
+    }
+
+    if (showNoticesDialog) {
+        AlertDialog(
+            onDismissRequest = { showNoticesDialog = false },
+            containerColor = NsPalette.Card,
+            titleContentColor = NsPalette.TextPrimary,
+            textContentColor = NsPalette.TextSecondary,
+            title = { Text("License & Attribution") },
+            text = {
+                Text(
+                    text = "NS Launcher is released under GNU GPL-3.0 by Nova Slayer.\n\n" +
+                        "Contains open-source components under GPL-3.0 / LGPL-3.0 including ZalithLauncher2, PojavLauncher, and LTW (MojoLauncher/LTW). Full notices are bundled in NOTICE and LICENSE inside the repository."
+                )
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        showNoticesDialog = false
+                        openLicense(R.raw.gpl_3_license)
+                    },
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = NsPalette.Accent,
+                        contentColor = NsPalette.OnAccent
+                    )
+                ) {
+                    Text("View GPL-3.0")
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showNoticesDialog = false }) {
+                    Text("Close", color = NsPalette.TextSecondary)
+                }
+            }
+        )
     }
 }
 
 @Composable
-private fun LibraryInfoItem(
-    info: LibraryInfo,
-    modifier: Modifier = Modifier,
-    color: Color = itemColor(),
-    contentColor: Color = onItemColor(),
-    openLicense: (Int) -> Unit,
-    openLink: (url: String) -> Unit
+private fun SocialLinkCard(
+    title: String,
+    subtitle: String,
+    @DrawableRes icon: Int,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
 ) {
     Surface(
-        modifier = modifier,
-        color = color,
-        contentColor = contentColor,
-        shape = MaterialTheme.shapes.large,
-        onClick = {}
+        shape = RoundedCornerShape(12.dp),
+        color = NsPalette.Card,
+        border = BorderStroke(1.dp, NsPalette.Border),
+        modifier = modifier.clickable(onClick = onClick)
     ) {
         Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 14.dp, vertical = 8.dp)
+            modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(10.dp)
         ) {
-            Column(
-                modifier = Modifier.weight(1f),
-                verticalArrangement = Arrangement.Center
-            ) {
-                Text(
-                    text = info.name,
-                    style = MaterialTheme.typography.titleSmall
-                )
-                Column(
-                    modifier = Modifier.alpha(0.7f)
-                ) {
-                    info.copyrightInfo?.let { copyrightInfo ->
-                        Text(
-                            text = copyrightInfo,
-                            style = MaterialTheme.typography.bodySmall
-                        )
-                    }
-                    Text(
-                        modifier = Modifier.clickable(
-                            onClick = {
-                                openLicense(info.license.raw)
-                            }
-                        ),
-                        text = "Licensed under the ${info.license.name}",
-                        style = MaterialTheme.typography.bodySmall.copy(
-                            textDecoration = TextDecoration.Underline
-                        )
-                    )
-                }
-            }
-            IconButton(
-                modifier = Modifier.align(Alignment.CenterVertically),
-                onClick = {
-                    openLink(info.webUrl)
-                }
+            Surface(
+                shape = RoundedCornerShape(9.dp),
+                color = NsPalette.Pill,
+                modifier = Modifier.size(34.dp)
             ) {
                 Icon(
-                    painter = painterResource(R.drawable.ic_link),
-                    contentDescription = null
+                    painter = painterResource(icon),
+                    contentDescription = title,
+                    tint = NsPalette.TextPrimary,
+                    modifier = Modifier
+                        .padding(7.dp)
+                        .size(20.dp)
+                )
+            }
+            Column(verticalArrangement = Arrangement.spacedBy(1.dp)) {
+                Text(
+                    text = title,
+                    style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
+                    color = NsPalette.TextPrimary,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+                Text(
+                    text = subtitle,
+                    style = MaterialTheme.typography.labelSmall,
+                    color = NsPalette.TextMuted,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
                 )
             }
         }

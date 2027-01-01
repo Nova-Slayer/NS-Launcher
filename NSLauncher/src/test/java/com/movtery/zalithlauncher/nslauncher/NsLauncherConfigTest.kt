@@ -402,4 +402,11 @@ class NsLauncherConfigTest {
         assertEquals(0, motion.tabDirection(1, 1))
         assertEquals(0, motion.tabDirection(null, 2))
     }
+
+    @Test
+    fun communityUrls_matchNovaSlayerLinks() {
+        assertEquals("https://discord.gg/VTU9XYJeqR", com.movtery.zalithlauncher.path.URL_DISCORD)
+        assertEquals("https://youtube.com/@novaslayeryt", com.movtery.zalithlauncher.path.URL_YOUTUBE)
+        assertEquals("https://github.com/Nova-Slayer/NS-Launcher", com.movtery.zalithlauncher.path.URL_PROJECT)
+    }
 }
