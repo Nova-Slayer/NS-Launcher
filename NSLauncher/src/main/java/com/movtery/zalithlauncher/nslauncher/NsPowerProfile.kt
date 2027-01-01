@@ -24,6 +24,15 @@ enum class PowerProfile(
     val requestMaxRefreshRate: Boolean,
     val jvmFlags: String,
 ) {
+    VERY_LOW(
+        shortLabel = "Very Low",
+        displayName = "Very Low",
+        summary = "50% res · 30 FPS · 4 chunks · Coolest possible & lowest battery",
+        resolutionRatio = 50,
+        sustainedPerformance = true,
+        requestMaxRefreshRate = false,
+        jvmFlags = "-XX:+UseG1GC -XX:MaxGCPauseMillis=80 -XX:+UnlockExperimentalVMOptions -XX:+DisableExplicitGC -XX:G1HeapRegionSize=4M -XX:ConcGCThreads=1 -XX:ParallelGCThreads=1 -XX:G1ReservePercent=10"
+    ),
     SAVER(
         shortLabel = "Saver",
         displayName = "Battery Saver",

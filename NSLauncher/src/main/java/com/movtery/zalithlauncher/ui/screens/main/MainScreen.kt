@@ -392,17 +392,17 @@ private fun NsBottomNavBar(
     }
 
     val tabCount = NsRootTab.entries.size
-    val pillIndex by animateFloatAsState(
+    val pillIndex = animateFloatAsState(
         targetValue = (currentTab?.ordinal ?: lastSelectedIndex).toFloat(),
         animationSpec = spring(
-            dampingRatio = 0.84f,
-            stiffness = Spring.StiffnessMediumLow
+            dampingRatio = 0.90f,
+            stiffness = Spring.StiffnessMedium
         ),
         label = "ns_tab_pill_index"
     )
-    val pillAlpha by animateFloatAsState(
+    val pillAlpha = animateFloatAsState(
         targetValue = if (currentTab != null) 1f else 0f,
-        animationSpec = tween(durationMillis = 150, easing = NsMotion.GlideEasing),
+        animationSpec = tween(durationMillis = 140, easing = NsMotion.GlideEasing),
         label = "ns_tab_pill_alpha"
     )
     val slotWidthPx = if (barInnerWidthPx > 0) barInnerWidthPx.toFloat() / tabCount else 0f
@@ -419,7 +419,7 @@ private fun NsBottomNavBar(
                 .fillMaxWidth()
                 .height(44.dp)
                 .padding(horizontal = 10.dp, vertical = 5.dp)
-                .onSizeChanged { barInnerWidthPx = it.width }
+                .onSizeChanged { if (barInnerWidthPx != it.width) barInnerWidthPx = it.width }
         ) {
             if (barInnerWidthPx > 0) {
                 Box(
@@ -427,8 +427,8 @@ private fun NsBottomNavBar(
                         .width(slotWidthDp)
                         .fillMaxHeight()
                         .graphicsLayer {
-                            translationX = pillIndex * slotWidthPx
-                            alpha = pillAlpha
+                            translationX = pillIndex.value * slotWidthPx
+                            alpha = pillAlpha.value
                         }
                         .padding(horizontal = 4.dp)
                         .background(NsPalette.Accent, RoundedCornerShape(10.dp))
@@ -443,7 +443,7 @@ private fun NsBottomNavBar(
                     val selected = currentTab == tab
                     val contentColor by animateColorAsState(
                         targetValue = if (selected) NsPalette.OnAccent else NsPalette.TextSecondary,
-                        animationSpec = tween(durationMillis = 150, easing = NsMotion.GlideEasing),
+                        animationSpec = tween(durationMillis = 140, easing = NsMotion.GlideEasing),
                         label = "ns_tab_content_color_${tab.name}"
                     )
                     Box(
@@ -469,7 +469,7 @@ private fun NsBottomNavBar(
                             Text(
                                 text = tab.label,
                                 style = MaterialTheme.typography.labelMedium.copy(
-                                    fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium
+                                    fontWeight = FontWeight.SemiBold
                                 ),
                                 color = contentColor,
                                 maxLines = 1

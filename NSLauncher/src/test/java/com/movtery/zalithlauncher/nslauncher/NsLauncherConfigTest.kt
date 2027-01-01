@@ -337,13 +337,17 @@ class NsLauncherConfigTest {
     }
 
     @Test
-    fun deviceMonitor_recommendsSaverWhenWarmOrLowBattery() {
+    fun deviceMonitor_recommendsSaverAndVeryLowWhenWarmOrLowBattery() {
+        assertEquals(PowerProfile.VERY_LOW, NsDeviceMonitor.recommendPowerProfile(80, isCharging = true, tempCelsius = 42.5f))
+        assertEquals(PowerProfile.VERY_LOW, NsDeviceMonitor.recommendPowerProfile(15, isCharging = false, tempCelsius = 33.0f))
         assertEquals(PowerProfile.SAVER, NsDeviceMonitor.recommendPowerProfile(80, isCharging = true, tempCelsius = 40.0f))
         assertEquals(PowerProfile.SAVER, NsDeviceMonitor.recommendPowerProfile(20, isCharging = false, tempCelsius = 33.0f))
         assertEquals(PowerProfile.BALANCED, NsDeviceMonitor.recommendPowerProfile(20, isCharging = true, tempCelsius = 33.0f))
         assertEquals(PowerProfile.BALANCED, NsDeviceMonitor.recommendPowerProfile(75, isCharging = false, tempCelsius = 34.0f))
-        assertEquals(PowerProfile.SAVER, NsDeviceMonitor.suggestProfileSwitch(15, isCharging = false, tempCelsius = 32f, currentProfile = PowerProfile.BALANCED))
-        assertNull(NsDeviceMonitor.suggestProfileSwitch(15, isCharging = false, tempCelsius = 32f, currentProfile = PowerProfile.SAVER))
+        assertEquals(PowerProfile.VERY_LOW, NsDeviceMonitor.suggestProfileSwitch(15, isCharging = false, tempCelsius = 32f, currentProfile = PowerProfile.BALANCED))
+        assertNull(NsDeviceMonitor.suggestProfileSwitch(20, isCharging = false, tempCelsius = 32f, currentProfile = PowerProfile.VERY_LOW))
+        assertNull(NsDeviceMonitor.suggestProfileSwitch(20, isCharging = false, tempCelsius = 32f, currentProfile = PowerProfile.SAVER))
+        assertEquals(PowerProfile.BALANCED, NsDeviceMonitor.suggestProfileSwitch(90, isCharging = true, tempCelsius = 32f, currentProfile = PowerProfile.VERY_LOW))
         assertEquals(PowerProfile.BALANCED, NsDeviceMonitor.suggestProfileSwitch(90, isCharging = true, tempCelsius = 32f, currentProfile = PowerProfile.SAVER))
     }
 
@@ -463,6 +467,42 @@ class NsLauncherConfigTest {
         assertTrue(tuned.contains("renderDistance:6"))
         assertTrue(tuned.contains("maxFps:40"))
         assertTrue(tuned.contains("particles:2"))
+        assertTrue(tuned.contains("renderClouds:false"))
+
+        val veryLow = NsOptionsOptimizer.applyOptionsPreset(original, PowerProfile.VERY_LOW)
+        assertTrue(veryLow.contains("renderDistance:4"))
+        assertTrue(veryLow.contains("simulationDistance:4"))
+        assertTrue(veryLow.contains("maxFps:30"))
+        assertTrue(veryLow.contains("entityDistanceScaling:0.5"))
+        assertTrue(veryLow.contains("renderClouds:false"))
+        assertTrue(veryLow.contains("entityShadows:false"))
+        assertTrue(veryLow.contains("ao:false"))
+        assertEquals(50, PowerProfile.VERY_LOW.resolutionRatio)
+        assertTrue(PowerProfile.VERY_LOW.sustainedPerformance)
+        assertFalse(PowerProfile.VERY_LOW.requestMaxRefreshRate)
+    }
+
+    @Test
+    fun autoTuner_excludesRemovedKryptonRenderer() {
+        val recLegacy = NsAutoTuner.computeOptimalConfig(
+            AutoTuneInput(totalRamMb = 4096, gpuFamily = GpuFamily.MALI, mcVersion = "1.12.2", loader = null)
+        )
+        val recModern = NsAutoTuner.computeOptimalConfig(
+            AutoTuneInput(totalRamMb = 8192, gpuFamily = GpuFamily.MALI, mcVersion = "1.21.4", loader = null)
+        )
+        assertFalse(recLegacy.preferredRendererNames.any { it.contains("Krypton", ignoreCase = true) })
+        assertFalse(recModern.preferredRendererNames.any { it.contains("Krypton", ignoreCase = true) })
+    }
+
+    @Test
+    fun modScanner_warnsShadersInVeryLowMode() {
+        val report = NsModScanner.scanMods(
+            modFileNames = emptyList(),
+            shaderFileNames = listOf("Complementary.zip"),
+            loader = null,
+            powerProfile = PowerProfile.VERY_LOW
+        )
+        assertTrue(report.issues.any { it.title.contains("Shaders present") })
     }
 
     @Test

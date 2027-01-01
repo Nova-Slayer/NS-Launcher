@@ -109,12 +109,12 @@ object NsModScanner {
             )
         }
 
-        // 4. Heavy shaders warning in Battery Saver mode
+        // 4. Heavy shaders warning in Battery Saver / Very Low mode
         val enabledShaders = shaderFileNames.filter { it.lowercase(Locale.US).endsWith(".zip") }
-        if (powerProfile == PowerProfile.SAVER && enabledShaders.isNotEmpty()) {
+        if ((powerProfile == PowerProfile.SAVER || powerProfile == PowerProfile.VERY_LOW) && enabledShaders.isNotEmpty()) {
             issues.add(
                 ModHealthIssue(
-                    title = "Shaders present in Battery Saver",
+                    title = "Shaders present in ${powerProfile.displayName}",
                     detail = "${enabledShaders.size} shaderpack(s) found — shaders significantly raise heat and battery drain.",
                     severity = ModIssueSeverity.INFO
                 )

@@ -21,7 +21,6 @@ package com.movtery.zalithlauncher.game.renderer
 import com.movtery.zalithlauncher.game.renderer.renderers.GL4ESRenderer
 import com.movtery.zalithlauncher.game.renderer.renderers.LTWRenderer
 import com.movtery.zalithlauncher.game.renderer.renderers.MobileGluesRenderer
-import com.movtery.zalithlauncher.game.renderer.renderers.NGGL4ESRenderer
 import com.movtery.zalithlauncher.path.PathManager
 import com.movtery.zalithlauncher.utils.logging.Logger
 import java.io.File
@@ -47,10 +46,9 @@ object Renderers {
             currentRenderer = null
         }
 
-        // NS Launcher lean default renderer lineup: NG-GL4ES (Krypton Wrapper), GL4ES, LTW, MobileGlues.
-        // Vulkan Zink, VirGL, Freedreno, and Panfrost are intentionally removed to save storage & memory.
+        // NS Launcher lean default renderer lineup: GL4ES, MobileGlues, and LTW (Lightweight).
+        // Krypton (NG-GL4ES), Zink, VirGL, Freedreno, and Panfrost are removed to save storage & memory.
         addRenderers(
-            NGGL4ESRenderer,
             GL4ESRenderer,
             MobileGluesRenderer
         )

@@ -324,56 +324,16 @@ fun LaunchGameOperation(
         }
         is LaunchGameOperation.AccountRelogin -> {
             if (operation.account.isMicrosoftAccount()) {
-                var selectLoginMethod by remember { mutableStateOf(false) }
-
-                val startReloginLogin: (useSystemBrowser: Boolean) -> Unit = { useSystemBrowser ->
-                    launchGameViewModel.updateOperation(LaunchGameOperation.None)
-                    microsoftLogin(
-                        context = activity,
-                        useSystemBrowser = useSystemBrowser,
-                        toWeb = navigateToWeb,
-                        toSystemBrowser = { url ->
-                            eventViewModel.sendEvent(EventViewModel.Event.OpenLink(url))
-                        },
-                        backToMain = backToMain,
-                        checkIfInWebScreen = checkIfInWebScreen,
-                        updateOperation = {},
-                        showToast = { text, duration -> eventViewModel.sendToast(text, duration) },
-                        submitError = submitError
-                    ) {
-                        activity.runOnUiThread {
-                            launchGameViewModel.updateOperation(
-                                LaunchGameOperation.RealLaunch(
-                                    operation.version,
-                                    operation.quickPlay
-                                )
-                            )
-                        }
+                SimpleAlertDialog(
+                    title = "Local accounts only",
+                    text = "Microsoft login is disabled in NS Launcher. Please add or switch to a local offline profile.",
+                    onConfirm = {
+                        launchGameViewModel.updateOperation(LaunchGameOperation.None)
+                    },
+                    onDismiss = {
+                        launchGameViewModel.updateOperation(LaunchGameOperation.None)
                     }
-                }
-
-                if (selectLoginMethod) {
-                    MicrosoftLoginMethodDialog(
-                        onDismissRequest = {
-                            selectLoginMethod = false
-                        },
-                        onSystemBrowser = {
-                            startReloginLogin(true)
-                        },
-                        onInternalBrowser = {
-                            startReloginLogin(false)
-                        }
-                    )
-                } else {
-                    MicrosoftReloginDialog(
-                        onDismissRequest = {
-                            launchGameViewModel.updateOperation(LaunchGameOperation.None)
-                        },
-                        onConfirm = {
-                            selectLoginMethod = true
-                        }
-                    )
-                }
+                )
             } else {
                 OtherAccountReloginDialog(
                     account = operation.account,

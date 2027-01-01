@@ -91,9 +91,9 @@ object NsAutoTuner {
         val legacy = isLegacyMc(input.mcVersion)
 
         val preferredRenderers = when {
-            legacy -> listOf("GL4ES", "Krypton Wrapper", "LTW (Lightweight)", "MobileGlues")
-            input.gpuFamily == GpuFamily.ADRENO -> listOf("LTW (Lightweight)", "MobileGlues", "Krypton Wrapper", "GL4ES")
-            else -> listOf("Krypton Wrapper", "MobileGlues", "LTW (Lightweight)", "GL4ES")
+            legacy -> listOf("GL4ES", "LTW (Lightweight)", "MobileGlues")
+            input.gpuFamily == GpuFamily.ADRENO -> listOf("LTW (Lightweight)", "MobileGlues", "GL4ES")
+            else -> listOf("LTW (Lightweight)", "MobileGlues", "GL4ES")
         }
 
         val powerProfile = NsDeviceMonitor.recommendPowerProfile(

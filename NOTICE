@@ -18,6 +18,21 @@ NS Launcher is an unofficial modified derivative of:
 
 Licensed under GNU GPL-3.0. See LICENSE for the full license text.
 
+Key modifications in NS Launcher v1.5.2:
+- Added PowerProfile.VERY_LOW preset (50% res, 30 FPS cap, 4/4 chunks,
+  minimal particles, no clouds/shadows/AO, single-thread G1GC flags) and
+  wired it into Auto-Cool Launch Guard, Device Monitor, Mod Scanner, and
+  a 2x2 optimizer grid in NS Tools.
+- Fixed unquoted vanilla `renderClouds` syntax across MC 1.12.2-1.21+,
+  added R8 keep rules for FavoriteServer/NsSetupPreset Companion &
+  $$serializer, and removed the last leftover MicrosoftReloginDialog path.
+- Removed Krypton Wrapper (NG-GL4ES-release.aar, ~8.9 MB saved); kept lean
+  renderer trio (GL4ES, MobileGlues, LTW).
+- Eliminated scroll lag & UI jitter: removed CompositingStrategy.Offscreen
+  FBO passes from Modifier.fadeEdge (44+ screens), MarqueeText default,
+  and topFade; upgraded NsMotion easing/durations with sizeTransform=null;
+  removed bottom-nav text-weight reflow; deferred frame-0 I/O & SLP pings.
+
 Key modifications in NS Launcher v1.5.1:
 - Deep bug audit & hardening: bounded RandomAccessFile reads and improved
   dependency regex in Crash Doctor, strict Java 8 Auto-Tuner matching,

@@ -33,8 +33,10 @@ data class DeviceSnapshot(
  * and StatFs.
  */
 object NsDeviceMonitor {
+    const val CRITICAL_TEMP_CELSIUS = 42.0f
     const val WARM_TEMP_CELSIUS = 39.0f
     const val COOL_TEMP_CELSIUS = 36.0f
+    const val CRITICAL_BATTERY_PCT = 15
     const val LOW_BATTERY_PCT = 25
     const val HIGH_BATTERY_PCT = 80
 
@@ -43,6 +45,8 @@ object NsDeviceMonitor {
         isCharging: Boolean,
         tempCelsius: Float
     ): PowerProfile {
+        if (tempCelsius >= CRITICAL_TEMP_CELSIUS) return PowerProfile.VERY_LOW
+        if (!isCharging && batteryPct in 1..CRITICAL_BATTERY_PCT) return PowerProfile.VERY_LOW
         if (tempCelsius >= WARM_TEMP_CELSIUS) return PowerProfile.SAVER
         if (!isCharging && batteryPct in 1..LOW_BATTERY_PCT) return PowerProfile.SAVER
         return PowerProfile.BALANCED
@@ -56,9 +60,13 @@ object NsDeviceMonitor {
     ): PowerProfile? {
         val recommended = recommendPowerProfile(batteryPct, isCharging, tempCelsius)
         return when {
-            recommended == PowerProfile.SAVER && currentProfile != PowerProfile.SAVER -> PowerProfile.SAVER
+            recommended == PowerProfile.VERY_LOW && currentProfile != PowerProfile.VERY_LOW -> PowerProfile.VERY_LOW
+            recommended == PowerProfile.SAVER &&
+                currentProfile != PowerProfile.SAVER &&
+                currentProfile != PowerProfile.VERY_LOW -> PowerProfile.SAVER
             isCharging && tempCelsius < COOL_TEMP_CELSIUS &&
-                batteryPct >= HIGH_BATTERY_PCT && currentProfile == PowerProfile.SAVER -> PowerProfile.BALANCED
+                batteryPct >= HIGH_BATTERY_PCT &&
+                (currentProfile == PowerProfile.SAVER || currentProfile == PowerProfile.VERY_LOW) -> PowerProfile.BALANCED
             else -> null
         }
     }

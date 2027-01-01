@@ -23,6 +23,21 @@ object NsOptionsOptimizer {
     const val BACKUP_FILE_NAME = "options.txt.ns_backup"
 
     fun presetValues(profile: PowerProfile): Map<String, String> = when (profile) {
+        PowerProfile.VERY_LOW -> linkedMapOf(
+            "renderDistance" to "4",
+            "simulationDistance" to "4",
+            "entityDistanceScaling" to "0.5",
+            "maxFps" to "30",
+            "enableVsync" to "true",
+            "particles" to "2",
+            "renderClouds" to "false",
+            "entityShadows" to "false",
+            "ao" to "false",
+            "graphicsMode" to "0",
+            "fancyGraphics" to "false",
+            "mipmapLevels" to "0",
+            "biomeBlendRadius" to "0"
+        )
         PowerProfile.SAVER -> linkedMapOf(
             "renderDistance" to "6",
             "simulationDistance" to "5",
@@ -30,7 +45,7 @@ object NsOptionsOptimizer {
             "maxFps" to "40",
             "enableVsync" to "true",
             "particles" to "2",
-            "renderClouds" to "\"false\"",
+            "renderClouds" to "false",
             "entityShadows" to "false",
             "ao" to "false",
             "graphicsMode" to "0",
@@ -45,7 +60,7 @@ object NsOptionsOptimizer {
             "maxFps" to "60",
             "enableVsync" to "true",
             "particles" to "1",
-            "renderClouds" to "\"fast\"",
+            "renderClouds" to "fast",
             "entityShadows" to "false",
             "ao" to "true",
             "graphicsMode" to "0",
@@ -60,7 +75,7 @@ object NsOptionsOptimizer {
             "maxFps" to "90",
             "enableVsync" to "false",
             "particles" to "0",
-            "renderClouds" to "\"true\"",
+            "renderClouds" to "true",
             "entityShadows" to "true",
             "ao" to "true",
             "graphicsMode" to "1",

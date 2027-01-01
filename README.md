@@ -27,16 +27,16 @@ A fast, ultra-lightweight, battery-conscious **Minecraft: Java Edition** launche
 | **Smart Storage Manager** + **Auto-Rotating World Backups** | ✅ | Manual folder cleanup |
 | **Live Server Ping Dot (`ms`)** on Quick Servers | ✅ | In-game only |
 | **Full Offline Java 8 + 17 + 21** (`1.8` / `1.12.2` – `1.21+`) | ✅ | Often partial |
-| **Lean Default Renderers** (GL4ES, NG-GL4ES, MobileGlues, LTW) | ✅ | Bloated OSMesa/VirGL |
+| **Lean Default Renderers** (GL4ES, MobileGlues, LTW) | ✅ | Bloated OSMesa/VirGL |
 
 ---
 
-## Key Features (`v1.5.1`)
+## Key Features (`v1.5.2`)
 
 ### Performance, Battery & Zero-Guesswork Tools (`NS Tools`)
 - **Smart Crash Doctor:** Parses the newest crash log locally and diagnoses wrong Java version, `OutOfMemoryError`, missing dependencies (e.g., `fabric-api`), mod conflicts, OpenGL/shader crashes, and low storage — with **1-tap fix buttons**.
 - **1-Tap Auto-Tuner:** Reads device RAM, GPU family (Adreno/Mali/Other), MC version, loader, and battery/thermal state to pick safe heap RAM, Java runtime, best renderer, and **System Vulkan (Battery & Thermal)**.
-- **Minecraft `options.txt` Optimizer:** Safely tunes render/simulation distance, entity distance, particles, clouds, shadows, smooth lighting, mipmaps, and FPS cap to match **Saver / Balanced / Performance** — automatically creating `options.txt.ns_backup` for **1-tap restore**.
+- **Minecraft `options.txt` Optimizer:** Safely tunes render/simulation distance, entity distance, particles, clouds, shadows, smooth lighting, mipmaps, and FPS cap to match **Very Low / Saver / Balanced / Performance** — automatically creating `options.txt.ns_backup` for **1-tap restore**.
 - **Auto-Cool Launch Guard:** Checks phone temperature (`≥ 39°C`), battery (`≤ 25%` unplugged), and mod warnings before launch and offers **Cool & Launch** in 1 tap.
 - **Mod Health Scanner:** Flags duplicate mod JARs, OptiFine + Sodium conflicts, missing Fabric API, and heavy shaderpacks enabled in Battery Saver mode.
 - **Shareable `NS1:` Setup Codes:** Export your instance's lag-free recipe as a tiny pasteable code for **Discord & YouTube**, or import someone's setup (including listed Modrinth FPS mods) in 1 tap.
@@ -48,10 +48,10 @@ A fast, ultra-lightweight, battery-conscious **Minecraft: Java Edition** launche
 - **Per-Instance Size View** & **Unused Java Runtime Detection**.
 
 ### Lean, Fluid Everyday Experience
-- **Minimal Matte Obsidian & Chalk UI (`sensorLandscape`):** Zero-overflow Play Hub, GPU-only gliding bottom-nav pill, smooth directional tab transitions, and **64 MB** image cache cap (no heavy blur/video/festival overlays).
+- **Zero-FBO Fluid UI (`sensorLandscape`):** Zero-overflow Play Hub, GPU-only gliding bottom-nav pill (no text-weight reflow), crisp directional tab transitions (`sizeTransform = null`), removed offscreen scroll/marquee FBO passes for smooth scrolling, and **64 MB** image cache cap.
 - **Quick Server Join + Live Ping:** Pin up to 12 servers with on-resume online dot and `ms` latency.
 - **1-Tap FPS Mods Preset:** Installs **Sodium + Lithium + FerriteCore + EntityCulling** on Fabric/Quilt instances via public Modrinth v2 API.
-- **Lean Renderer Lineup:** **Krypton Wrapper (NG-GL4ES)**, **GL4ES**, **MobileGlues**, and **LTW (Lightweight)** + **System Vulkan (Battery & Thermal)** default & **Turnip 24.3.4 (Adreno)**.
+- **Lean Renderer Lineup:** **GL4ES**, **MobileGlues**, and **LTW (Lightweight)** (removed Krypton Wrapper / NG-GL4ES, saving ~8.9 MB) + **System Vulkan (Battery & Thermal)** default & **Turnip 24.3.4 (Adreno)**.
 - **Full Offline Java Coverage (`arm64-v8a`):** **Java 8 (`Internal-8`), Java 17 (`Internal-17`), and Java 21 (`Internal-21`)** bundled offline.
 - **Accounts & Platforms:** Local (offline) accounts; **Modrinth** (public API) & **CurseForge** support.
 
@@ -62,7 +62,7 @@ A fast, ultra-lightweight, battery-conscious **Minecraft: Java Edition** launche
 1. Optional GitHub Actions secrets:
    - `CURSEFORGE_API_KEY` (configured for official builds)
    - Release signing: `NS_KEYSTORE_BASE64`, `KEY_ALIAS`, `STORE_PASSWORD`, `KEY_PASSWORD`
-2. Trigger **Build NS Launcher (arm64-v8a)** on push/tag to build `NSLauncher-1.5.1-arm64-v8a.apk`.
+2. Trigger **Build NS Launcher (arm64-v8a)** on push/tag to build `NSLauncher-1.5.2-arm64-v8a.apk`.
 
 ---
 

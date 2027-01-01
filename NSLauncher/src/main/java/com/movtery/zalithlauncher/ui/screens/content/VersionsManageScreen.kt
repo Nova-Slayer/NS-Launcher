@@ -680,23 +680,6 @@ private fun VersionsLayout(
  * 在组件顶部绘制指定像素高度的线性渐隐；高度在绘制阶段读取，随滚动只触发重绘
  */
 private fun Modifier.topFade(heightPx: () -> Float): Modifier = this
-    .graphicsLayer(compositingStrategy = CompositingStrategy.Offscreen)
-    .drawWithContent {
-        drawContent()
-        val height = heightPx()
-        if (height <= 0f) return@drawWithContent
-        inset(
-            left = 0f,
-            top = 0f,
-            right = 0f,
-            bottom = (size.height - height).coerceAtLeast(0f)
-        ) {
-            drawRect(
-                brush = TopFadeBrush,
-                blendMode = BlendMode.DstOut
-            )
-        }
-    }
 
 /** 顶部渐隐使用的固定渐变 */
 private val TopFadeBrush = Brush.verticalGradient(0f to Color.Black, 1f to Color.Transparent)

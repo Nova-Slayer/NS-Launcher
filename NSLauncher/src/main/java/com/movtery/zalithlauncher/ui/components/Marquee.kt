@@ -75,7 +75,7 @@ fun Modifier.marquee(
     iterations: Int = Int.MAX_VALUE,
     velocity: Dp = MarqueeVelocity,
     repeatDelayMillis: Int = MarqueeDelayMillis,
-    fadingEdges: Boolean = true
+    fadingEdges: Boolean = false
 ): Modifier {
     require(velocity > 0.dp) { "velocity must be greater than zero." }
     require(repeatDelayMillis >= 0) { "repeatDelayMillis must not be negative." }

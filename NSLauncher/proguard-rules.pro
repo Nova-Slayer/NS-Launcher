@@ -67,4 +67,8 @@
 
 # NS Launcher persisted models
 -keep class com.movtery.zalithlauncher.nslauncher.FavoriteServer { *; }
+-keep class com.movtery.zalithlauncher.nslauncher.FavoriteServer$Companion { *; }
+-keep class com.movtery.zalithlauncher.nslauncher.FavoriteServer$$serializer { *; }
 -keep class com.movtery.zalithlauncher.nslauncher.NsSetupPreset { *; }
+-keep class com.movtery.zalithlauncher.nslauncher.NsSetupPreset$Companion { *; }
+-keep class com.movtery.zalithlauncher.nslauncher.NsSetupPreset$$serializer { *; }

@@ -92,6 +92,7 @@ import com.movtery.zalithlauncher.ui.androidText
 import com.movtery.zalithlauncher.ui.theme.NsPalette
 import java.io.File
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
@@ -117,6 +118,7 @@ fun NsToolsScreen(
     var importCodeInput by remember { mutableStateOf("") }
 
     LaunchedEffect(activeVersion, refreshTick) {
+        if (autoTuneRec == null) delay(160L)
         withContext(Dispatchers.IO) {
             val snapshot = NsDeviceMonitor.readDeviceSnapshot(context)
             val hardwareHint = buildString {
@@ -421,21 +423,25 @@ fun NsToolsScreen(
                 title = "Minecraft options.txt Optimizer",
                 subtitle = "Tunes render/sim distance, particles, clouds & FPS cap with automatic backup"
             ) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    PowerProfile.entries.forEach { profile ->
-                        OutlinedButton(
-                            enabled = activeVersion != null,
-                            onClick = { applyPowerProfileAndOptions(profile, true, true) },
-                            modifier = Modifier.weight(1f),
-                            shape = RoundedCornerShape(9.dp),
-                            contentPadding = PaddingValues(horizontal = 8.dp, vertical = 6.dp),
-                            border = BorderStroke(1.dp, NsPalette.BorderStrong),
-                            colors = ButtonDefaults.outlinedButtonColors(contentColor = NsPalette.TextPrimary)
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    PowerProfile.entries.chunked(2).forEach { rowProfiles ->
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
-                            Text(profile.shortLabel, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            rowProfiles.forEach { profile ->
+                                OutlinedButton(
+                                    enabled = activeVersion != null,
+                                    onClick = { applyPowerProfileAndOptions(profile, true, true) },
+                                    modifier = Modifier.weight(1f),
+                                    shape = RoundedCornerShape(9.dp),
+                                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 6.dp),
+                                    border = BorderStroke(1.dp, NsPalette.BorderStrong),
+                                    colors = ButtonDefaults.outlinedButtonColors(contentColor = NsPalette.TextPrimary)
+                                ) {
+                                    Text(profile.shortLabel, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                }
+                            }
                         }
                     }
                     if (hasOptionsBackup && activeVersion != null) {
@@ -449,12 +455,13 @@ fun NsToolsScreen(
                                     refreshTick++
                                 }
                             },
+                            modifier = Modifier.fillMaxWidth(),
                             shape = RoundedCornerShape(9.dp),
                             contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp),
                             border = BorderStroke(1.dp, NsPalette.BorderStrong),
                             colors = ButtonDefaults.outlinedButtonColors(contentColor = NsPalette.TextSecondary)
                         ) {
-                            Text("Restore", maxLines = 1)
+                            Text("Restore Original options.txt", maxLines = 1)
                         }
                     }
                 }

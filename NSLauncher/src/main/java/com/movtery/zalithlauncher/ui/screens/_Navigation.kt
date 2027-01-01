@@ -116,11 +116,12 @@ fun <E: TitledNavKey> NavBackStack<E>.addIfEmpty(navKey: E) {
  * zero blur or idle overhead.
  */
 object NsMotion {
-    val GlideEasing = CubicBezierEasing(0.20f, 0.0f, 0.0f, 1.0f)
-    const val TAB_ENTER_MS = 210
+    // Crisp decisive enter/move easing curve — zero sluggish start, silky settle
+    val GlideEasing = CubicBezierEasing(0.22f, 1.0f, 0.36f, 1.0f)
+    const val TAB_ENTER_MS = 220
     const val TAB_EXIT_MS = 160
-    const val PUSH_ENTER_MS = 200
-    const val PUSH_EXIT_MS = 155
+    const val PUSH_ENTER_MS = 210
+    const val PUSH_EXIT_MS = 150
 
     /** Returns +1 when moving right across root tabs, -1 when moving left, 0 otherwise. */
     fun tabDirection(fromIndex: Int?, toIndex: Int?): Int = when {
@@ -136,7 +137,7 @@ fun rememberSwapTween(): FiniteAnimationSpec<Float> = remember {
 }
 
 /**
- * Pure GPU translationX + alpha forward transition (no scale offscreen texture = zero jank).
+ * Pure GPU translationX + alpha forward transition (zero scale/offscreen texture, zero sizeTransform clip).
  */
 @Composable
 fun <T : Any> rememberTransitionSpec(): AnimatedContentTransitionScope<Scene<T>>.() -> ContentTransform =
@@ -145,16 +146,17 @@ fun <T : Any> rememberTransitionSpec(): AnimatedContentTransitionScope<Scene<T>>
             ContentTransform(
                 targetContentEnter = slideInHorizontally(
                     animationSpec = tween(durationMillis = NsMotion.PUSH_ENTER_MS, easing = NsMotion.GlideEasing),
-                    initialOffsetX = { fullWidth -> (fullWidth * 0.12f).toInt() }
+                    initialOffsetX = { fullWidth -> (fullWidth * 0.08f).toInt() }
                 ) + fadeIn(
-                    animationSpec = tween(durationMillis = 175, easing = NsMotion.GlideEasing)
+                    animationSpec = tween(durationMillis = 180, easing = NsMotion.GlideEasing)
                 ),
                 initialContentExit = slideOutHorizontally(
                     animationSpec = tween(durationMillis = NsMotion.PUSH_EXIT_MS, easing = NsMotion.GlideEasing),
-                    targetOffsetX = { fullWidth -> -(fullWidth * 0.07f).toInt() }
+                    targetOffsetX = { fullWidth -> -(fullWidth * 0.05f).toInt() }
                 ) + fadeOut(
-                    animationSpec = tween(durationMillis = 140, easing = NsMotion.GlideEasing)
-                )
+                    animationSpec = tween(durationMillis = 130, easing = NsMotion.GlideEasing)
+                ),
+                sizeTransform = null
             )
         }
     }
@@ -169,22 +171,23 @@ fun <T : Any> rememberPopTransitionSpec(): AnimatedContentTransitionScope<Scene<
             ContentTransform(
                 targetContentEnter = slideInHorizontally(
                     animationSpec = tween(durationMillis = NsMotion.PUSH_ENTER_MS, easing = NsMotion.GlideEasing),
-                    initialOffsetX = { fullWidth -> -(fullWidth * 0.07f).toInt() }
+                    initialOffsetX = { fullWidth -> -(fullWidth * 0.05f).toInt() }
                 ) + fadeIn(
-                    animationSpec = tween(durationMillis = 175, easing = NsMotion.GlideEasing)
+                    animationSpec = tween(durationMillis = 180, easing = NsMotion.GlideEasing)
                 ),
                 initialContentExit = slideOutHorizontally(
                     animationSpec = tween(durationMillis = NsMotion.PUSH_EXIT_MS, easing = NsMotion.GlideEasing),
-                    targetOffsetX = { fullWidth -> (fullWidth * 0.12f).toInt() }
+                    targetOffsetX = { fullWidth -> (fullWidth * 0.08f).toInt() }
                 ) + fadeOut(
-                    animationSpec = tween(durationMillis = 140, easing = NsMotion.GlideEasing)
-                )
+                    animationSpec = tween(durationMillis = 130, easing = NsMotion.GlideEasing)
+                ),
+                sizeTransform = null
             )
         }
     }
 
 /**
- * Directional silky glide for bottom-nav root tab switching (GPU translationX + alpha only).
+ * Directional silky glide for bottom-nav root tab switching (GPU translationX + alpha only, no size clip).
  */
 @Composable
 fun <T : Any> rememberDirectionalTabTransitionSpec(
@@ -197,16 +200,17 @@ fun <T : Any> rememberDirectionalTabTransitionSpec(
             ContentTransform(
                 targetContentEnter = slideInHorizontally(
                     animationSpec = tween(durationMillis = NsMotion.TAB_ENTER_MS, easing = NsMotion.GlideEasing),
-                    initialOffsetX = { fullWidth -> sign * (fullWidth * 0.16f).toInt() }
+                    initialOffsetX = { fullWidth -> sign * (fullWidth * 0.09f).toInt() }
                 ) + fadeIn(
                     animationSpec = tween(durationMillis = 180, easing = NsMotion.GlideEasing)
                 ),
                 initialContentExit = slideOutHorizontally(
                     animationSpec = tween(durationMillis = NsMotion.TAB_EXIT_MS, easing = NsMotion.GlideEasing),
-                    targetOffsetX = { fullWidth -> -sign * (fullWidth * 0.10f).toInt() }
+                    targetOffsetX = { fullWidth -> -sign * (fullWidth * 0.06f).toInt() }
                 ) + fadeOut(
-                    animationSpec = tween(durationMillis = 140, easing = NsMotion.GlideEasing)
-                )
+                    animationSpec = tween(durationMillis = 130, easing = NsMotion.GlideEasing)
+                ),
+                sizeTransform = null
             )
         }
     }

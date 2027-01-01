@@ -131,6 +131,7 @@ private sealed interface QuickSheet {
 private data class LaunchGuardPrompt(
     val version: Version,
     val shouldCool: Boolean,
+    val recommendedProfile: PowerProfile,
     val tempCelsius: Float,
     val batteryPct: Int,
     val modReport: ModHealthReport
@@ -180,6 +181,7 @@ fun LauncherScreen(
                 Lifecycle.Event.ON_RESUME -> {
                     pollJob?.cancel()
                     pollJob = scope.launch {
+                        if (deviceSnapshot == null) delay(160L)
                         while (isActive) {
                             deviceSnapshot = withContext(Dispatchers.IO) {
                                 NsDeviceMonitor.readDeviceSnapshot(context)
@@ -215,6 +217,7 @@ fun LauncherScreen(
         if (favoriteServers.isEmpty()) {
             serverPings = emptyMap()
         } else {
+            delay(220L)
             val results = withContext(Dispatchers.IO) {
                 coroutineScope {
                     favoriteServers.take(6).map { server ->
@@ -787,11 +790,16 @@ fun LauncherScreen(
                                         scope.launch {
                                             val guard = withContext(Dispatchers.IO) {
                                                 val snap = NsDeviceMonitor.readDeviceSnapshot(context)
-                                                val shouldCool = NsDeviceMonitor.recommendPowerProfile(
+                                                val recommended = NsDeviceMonitor.recommendPowerProfile(
                                                     batteryPct = snap.batteryPct,
                                                     isCharging = snap.isCharging,
                                                     tempCelsius = snap.tempCelsius
-                                                ) == PowerProfile.SAVER && powerProfile != PowerProfile.SAVER
+                                                )
+                                                val shouldCool = when (recommended) {
+                                                    PowerProfile.VERY_LOW -> powerProfile != PowerProfile.VERY_LOW
+                                                    PowerProfile.SAVER -> powerProfile != PowerProfile.SAVER && powerProfile != PowerProfile.VERY_LOW
+                                                    else -> false
+                                                }
                                                 val modReport = NsModScanner.scanGameDir(
                                                     gameDir = ver.getGameDir(),
                                                     loader = ver.getVersionInfo()?.primaryLoader?.loader,
@@ -801,6 +809,7 @@ fun LauncherScreen(
                                                     LaunchGuardPrompt(
                                                         version = ver,
                                                         shouldCool = shouldCool,
+                                                        recommendedProfile = recommended,
                                                         tempCelsius = snap.tempCelsius,
                                                         batteryPct = snap.batteryPct,
                                                         modReport = modReport
@@ -956,7 +965,7 @@ fun LauncherScreen(
                             if (guard.batteryPct in 1..NsDeviceMonitor.LOW_BATTERY_PCT) {
                                 append("Battery is low (${guard.batteryPct}%). ")
                             }
-                            append("Switch to Battery Saver + tuned options.txt?")
+                            append("Switch to ${guard.recommendedProfile.displayName} + tuned options.txt?")
                         }
                         Text(reason, color = NsPalette.Warning, style = MaterialTheme.typography.bodySmall)
                     }
@@ -971,10 +980,10 @@ fun LauncherScreen(
                         val ver = guard.version
                         launchGuardPrompt = null
                         if (guard.shouldCool) {
-                            applyPowerProfile(PowerProfile.SAVER)
+                            applyPowerProfile(guard.recommendedProfile)
                             scope.launch {
                                 withContext(Dispatchers.IO) {
-                                    NsOptionsOptimizer.applyToGameDir(ver.getGameDir(), PowerProfile.SAVER)
+                                    NsOptionsOptimizer.applyToGameDir(ver.getGameDir(), guard.recommendedProfile)
                                 }
                                 onLaunchGame(ver)
                             }

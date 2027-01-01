@@ -81,6 +81,7 @@ import com.movtery.zalithlauncher.setting.LauncherSettings
 import com.movtery.zalithlauncher.ui.theme.NsPalette
 import com.movtery.zalithlauncher.utils.toastIfConflictingFlow
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
@@ -105,6 +106,7 @@ fun StorageManagerScreen(
     var autoCleanStartup by remember { mutableStateOf(LauncherSettings.autoCleanOnStartup.getValue()) }
 
     LaunchedEffect(refreshTick, versions) {
+        if (snapshot == null) delay(180L)
         isScanning = true
         val result = withContext(Dispatchers.IO) {
             val runtimes = RuntimesManager.getRuntimes()
