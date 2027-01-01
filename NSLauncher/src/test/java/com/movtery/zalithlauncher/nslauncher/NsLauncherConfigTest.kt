@@ -409,4 +409,139 @@ class NsLauncherConfigTest {
         assertEquals("https://youtube.com/@novaslayeryt", com.movtery.zalithlauncher.path.URL_YOUTUBE)
         assertEquals("https://github.com/Nova-Slayer/NS-Launcher", com.movtery.zalithlauncher.path.URL_PROJECT)
     }
+
+    @Test
+    fun crashDoctor_diagnosesCommonFailures() {
+        val javaErr = NsCrashDoctor.diagnoseCrash("java.lang.UnsupportedClassVersionError: compiled by class file version 65.0")
+        assertNotNull(javaErr)
+        assertEquals(CrashFixAction.SwitchJava(21), javaErr!!.action)
+
+        val oomErr = NsCrashDoctor.diagnoseCrash("java.lang.OutOfMemoryError: Java heap space")
+        assertEquals(CrashCategory.OUT_OF_MEMORY, oomErr!!.category)
+
+        val enospc = NsCrashDoctor.diagnoseCrash("IOException: No space left on device")
+        assertEquals(CrashFixAction.OpenStorage, enospc!!.action)
+
+        val depErr = NsCrashDoctor.diagnoseCrash("Mod resolution failed: requires fabric-api")
+        assertEquals(CrashFixAction.OpenMods("fabric-api"), depErr!!.action)
+
+        val glErr = NsCrashDoctor.diagnoseCrash("GLFW error 65542: Failed to create OpenGL context")
+        assertEquals(CrashFixAction.SwitchRenderer, glErr!!.action)
+    }
+
+    @Test
+    fun autoTuner_computesSafeRamJavaAndRenderer() {
+        val recLegacy = NsAutoTuner.computeOptimalConfig(
+            AutoTuneInput(totalRamMb = 4096, gpuFamily = GpuFamily.MALI, mcVersion = "1.12.2", loader = null)
+        )
+        assertEquals(8, recLegacy.javaMajor)
+        assertTrue(recLegacy.ramMb in 1024..2560)
+        assertEquals("GL4ES", recLegacy.preferredRendererNames.first())
+
+        val recModernAdreno = NsAutoTuner.computeOptimalConfig(
+            AutoTuneInput(
+                totalRamMb = 8192,
+                gpuFamily = GpuFamily.ADRENO,
+                mcVersion = "1.21.4",
+                loader = com.movtery.zalithlauncher.game.addons.modloader.ModLoader.FABRIC,
+                batteryPct = 18,
+                isCharging = false,
+                tempCelsius = 40.5f
+            )
+        )
+        assertEquals(21, recModernAdreno.javaMajor)
+        assertEquals(PowerProfile.SAVER, recModernAdreno.powerProfile)
+        assertEquals("LTW (Lightweight)", recModernAdreno.preferredRendererNames.first())
+    }
+
+    @Test
+    fun optionsOptimizer_updatesOnlyGraphicsKeysAndPreservesOthers() {
+        val original = "fov:0.5\nkey_key.forward:key.keyboard.w\nrenderDistance:16\nmaxFps:120\n"
+        val tuned = NsOptionsOptimizer.applyOptionsPreset(original, PowerProfile.SAVER)
+        assertTrue(tuned.contains("fov:0.5"))
+        assertTrue(tuned.contains("key_key.forward:key.keyboard.w"))
+        assertTrue(tuned.contains("renderDistance:6"))
+        assertTrue(tuned.contains("maxFps:40"))
+        assertTrue(tuned.contains("particles:2"))
+    }
+
+    @Test
+    fun modScanner_detectsDuplicatesConflictsAndMissingFabricApi() {
+        val report = NsModScanner.scanMods(
+            modFileNames = listOf(
+                "sodium-fabric-0.5.8.jar",
+                "sodium-fabric-0.6.0.jar",
+                "OptiFine_1.20.1.jar",
+                "iris-mc1.20.1.jar",
+                "journeymap-1.20.1.jar"
+            ),
+            shaderFileNames = listOf("BSL_v8.zip"),
+            loader = com.movtery.zalithlauncher.game.addons.modloader.ModLoader.FABRIC,
+            powerProfile = PowerProfile.SAVER
+        )
+        assertTrue(report.issues.any { it.title.contains("Duplicate mod: sodium") })
+        assertTrue(report.issues.any { it.title.contains("OptiFine conflicts") })
+        assertTrue(report.issues.any { it.title.contains("Fabric API") })
+        assertTrue(report.issues.any { it.title.contains("Shaders present") })
+    }
+
+    @Test
+    fun setupCode_roundTripsAndRejectsGarbage() {
+        val preset = NsSetupPreset(
+            name = "Nova FPS Pack",
+            mcVersion = "1.21.4",
+            loader = "fabric",
+            powerProfile = PowerProfile.BALANCED.name,
+            rendererName = "LTW (Lightweight)",
+            ramMb = 3072,
+            modSlugs = listOf("sodium", "lithium", "ferrite-core", "entityculling")
+        )
+        val code = NsSetupCode.encodeSetupCode(preset)
+        assertTrue(code.startsWith("NS1:"))
+        val decoded = NsSetupCode.decodeSetupCode(code)
+        assertNotNull(decoded)
+        assertEquals("Nova FPS Pack", decoded!!.name)
+        assertEquals(3072, decoded.ramMb)
+        assertEquals(4, decoded.modSlugs.size)
+        assertNull(NsSetupCode.decodeSetupCode("BAD:123"))
+        assertNull(NsSetupCode.decodeSetupCode("NS1:%%%invalid%%%"))
+    }
+
+    @Test
+    fun serverPing_parsesHostPortAndIpv6() {
+        assertEquals("mc.hypixel.net" to 25565, NsServerPing.parseHostPort("mc.hypixel.net"))
+        assertEquals("play.example.com" to 19132, NsServerPing.parseHostPort("play.example.com:19132"))
+        assertEquals("::1" to 25565, NsServerPing.parseHostPort("[::1]"))
+        assertEquals("::1" to 25570, NsServerPing.parseHostPort("[::1]:25570"))
+        assertNull(NsServerPing.parseHostPort("bad:99999"))
+        assertNull(NsServerPing.parseHostPort("   "))
+    }
+
+    @Test
+    fun worldBackup_createsRotatesAndRestores() {
+        val tempRoot = java.nio.file.Files.createTempDirectory("ns_backup_test").toFile()
+        try {
+            val worldDir = java.io.File(tempRoot, "saves/MyWorld").apply { mkdirs() }
+            java.io.File(worldDir, "level.dat").writeText("world-data-v1")
+            java.io.File(worldDir, "session.lock").writeText("lock")
+
+            val b1 = NsWorldBackup.createBackup(tempRoot, "MyWorld", maxKeep = 2, nowMillis = 1_700_000_000_000L)
+            val b2 = NsWorldBackup.createBackup(tempRoot, "MyWorld", maxKeep = 2, nowMillis = 1_700_000_010_000L)
+            val b3 = NsWorldBackup.createBackup(tempRoot, "MyWorld", maxKeep = 2, nowMillis = 1_700_000_020_000L)
+            assertNotNull(b1)
+            assertNotNull(b2)
+            assertNotNull(b3)
+            val remaining = NsWorldBackup.listBackups(tempRoot)
+            assertEquals(2, remaining.size)
+
+            java.io.File(worldDir, "level.dat").writeText("corrupted")
+            assertTrue(NsWorldBackup.restoreBackup(tempRoot, b3!!))
+            assertEquals("world-data-v1", java.io.File(worldDir, "level.dat").readText())
+            java.util.zip.ZipFile(b3).use { zf ->
+                assertNull(zf.getEntry("session.lock"))
+            }
+        } finally {
+            tempRoot.deleteRecursively()
+        }
+    }
 }

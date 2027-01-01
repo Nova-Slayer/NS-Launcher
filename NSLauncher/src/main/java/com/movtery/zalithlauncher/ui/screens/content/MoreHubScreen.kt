@@ -49,6 +49,7 @@ private data class HubTile(
 
 @Composable
 fun MoreHubScreen(
+    onOpenTools: () -> Unit,
     onOpenStorage: () -> Unit,
     onOpenAccounts: () -> Unit,
     onOpenSettings: () -> Unit,
@@ -59,7 +60,8 @@ fun MoreHubScreen(
     onOpenAbout: () -> Unit,
 ) {
     val tiles = listOf(
-        HubTile("Storage Manager", "Cleaner, usage & runtimes", R.drawable.ic_auto_delete_outlined, onOpenStorage),
+        HubTile("NS Tools", "Auto-Tune, Doctor & Codes", R.drawable.ic_build_outlined, onOpenTools),
+        HubTile("Storage Manager", "Cleaner, backups & runtimes", R.drawable.ic_auto_delete_outlined, onOpenStorage),
         HubTile("Accounts", "Local offline profiles", R.drawable.ic_person_filled, onOpenAccounts),
         HubTile("Settings", "Game, Java & Renderer", R.drawable.ic_settings_filled, onOpenSettings),
         HubTile("File Manager", "Browse game folders", R.drawable.ic_folder_filled, onOpenFileManager),

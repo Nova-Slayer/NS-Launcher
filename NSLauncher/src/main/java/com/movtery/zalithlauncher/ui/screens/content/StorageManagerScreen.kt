@@ -69,8 +69,10 @@ import com.movtery.zalithlauncher.game.version.installed.VersionsManager
 import com.movtery.zalithlauncher.game.version.installed.cleanup.GameAssetCleaner
 import com.movtery.zalithlauncher.nslauncher.InstanceStorageInfo
 import com.movtery.zalithlauncher.nslauncher.NsStorageEngine
+import com.movtery.zalithlauncher.nslauncher.NsWorldBackup
 import com.movtery.zalithlauncher.nslauncher.RuntimeUsageInfo
 import com.movtery.zalithlauncher.nslauncher.StorageDashboardSnapshot
+import com.movtery.zalithlauncher.nslauncher.WorldBackupEntry
 import com.movtery.zalithlauncher.setting.GameSettings
 import com.movtery.zalithlauncher.setting.LauncherSettings
 import com.movtery.zalithlauncher.ui.theme.NsPalette
@@ -93,6 +95,7 @@ fun StorageManagerScreen(
     var isCleaning by remember { mutableStateOf(false) }
     var statusBanner by remember { mutableStateOf<String?>(null) }
     var assetCleanResult by remember { mutableStateOf<String?>(null) }
+    var backupTargetInstance by remember { mutableStateOf<InstanceStorageInfo?>(null) }
     var refreshTick by remember { mutableIntStateOf(0) }
 
     var autoCleanLow by remember { mutableStateOf(LauncherSettings.autoCleanStorage.getValue()) }
@@ -539,6 +542,7 @@ fun StorageManagerScreen(
                     InstanceStorageCard(
                         info = inst,
                         onOpenFolder = { onOpenFileManager(inst.gameDir.absolutePath) },
+                        onOpenBackups = { backupTargetInstance = inst },
                         onClearLogs = {
                             if (!isCleaning) {
                                 isCleaning = true
@@ -587,6 +591,17 @@ fun StorageManagerScreen(
                 RuntimeUsageCard(info = rt)
             }
         }
+    }
+
+    backupTargetInstance?.let { target ->
+        WorldBackupsDialog(
+            instance = target,
+            onDismiss = { backupTargetInstance = null },
+            onMessage = { msg ->
+                statusBanner = msg
+                refreshTick++
+            }
+        )
     }
 
     assetCleanResult?.let { msg ->
@@ -690,6 +705,7 @@ private fun AutoCleanSwitchRow(
 private fun InstanceStorageCard(
     info: InstanceStorageInfo,
     onOpenFolder: () -> Unit,
+    onOpenBackups: () -> Unit,
     onClearLogs: () -> Unit
 ) {
     Surface(
@@ -739,10 +755,25 @@ private fun InstanceStorageCard(
                 )
             }
             OutlinedButton(
+                onClick = onOpenBackups,
+                shape = RoundedCornerShape(9.dp),
+                border = BorderStroke(1.dp, NsPalette.BorderStrong),
+                contentPadding = PaddingValues(horizontal = 9.dp, vertical = 6.dp),
+                colors = ButtonDefaults.outlinedButtonColors(contentColor = NsPalette.TextPrimary)
+            ) {
+                Icon(
+                    painter = painterResource(R.drawable.ic_save_filled),
+                    contentDescription = "Backups",
+                    modifier = Modifier.size(14.dp)
+                )
+                Spacer(modifier = Modifier.width(3.dp))
+                Text("Backup", style = MaterialTheme.typography.labelSmall)
+            }
+            OutlinedButton(
                 onClick = onOpenFolder,
                 shape = RoundedCornerShape(9.dp),
                 border = BorderStroke(1.dp, NsPalette.BorderStrong),
-                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp),
+                contentPadding = PaddingValues(horizontal = 9.dp, vertical = 6.dp),
                 colors = ButtonDefaults.outlinedButtonColors(contentColor = NsPalette.TextPrimary)
             ) {
                 Icon(
@@ -750,14 +781,12 @@ private fun InstanceStorageCard(
                     contentDescription = "Folder",
                     modifier = Modifier.size(14.dp)
                 )
-                Spacer(modifier = Modifier.width(4.dp))
-                Text("Folder", style = MaterialTheme.typography.labelSmall)
             }
             OutlinedButton(
                 onClick = onClearLogs,
                 shape = RoundedCornerShape(9.dp),
                 border = BorderStroke(1.dp, NsPalette.BorderStrong),
-                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp),
+                contentPadding = PaddingValues(horizontal = 9.dp, vertical = 6.dp),
                 colors = ButtonDefaults.outlinedButtonColors(contentColor = NsPalette.TextSecondary)
             ) {
                 Icon(
@@ -765,8 +794,6 @@ private fun InstanceStorageCard(
                     contentDescription = "Clear Logs",
                     modifier = Modifier.size(14.dp)
                 )
-                Spacer(modifier = Modifier.width(4.dp))
-                Text("Logs", style = MaterialTheme.typography.labelSmall)
             }
         }
     }
@@ -817,6 +844,129 @@ private fun RuntimeUsageCard(info: RuntimeUsageInfo) {
             }
         }
     }
+}
+
+@Composable
+private fun WorldBackupsDialog(
+    instance: InstanceStorageInfo,
+    onDismiss: () -> Unit,
+    onMessage: (String) -> Unit
+) {
+    val scope = rememberCoroutineScope()
+    var worlds by remember { mutableStateOf<List<String>>(emptyList()) }
+    var backups by remember { mutableStateOf<List<WorldBackupEntry>>(emptyList()) }
+    var busy by remember { mutableStateOf(false) }
+    var localTick by remember { mutableIntStateOf(0) }
+
+    LaunchedEffect(instance.gameDir, localTick) {
+        val loaded = withContext(Dispatchers.IO) {
+            NsWorldBackup.listWorldNames(instance.gameDir) to NsWorldBackup.listBackups(instance.gameDir)
+        }
+        worlds = loaded.first
+        backups = loaded.second
+    }
+
+    AlertDialog(
+        onDismissRequest = { if (!busy) onDismiss() },
+        containerColor = NsPalette.Card,
+        titleContentColor = NsPalette.TextPrimary,
+        textContentColor = NsPalette.TextSecondary,
+        title = { Text("World Backups · ${instance.name}") },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(
+                    text = "Auto-rotates to keep the newest 2 ZIP snapshots per world.",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = NsPalette.TextMuted
+                )
+                if (worlds.isEmpty()) {
+                    Text("No worlds found in saves/.", style = MaterialTheme.typography.bodySmall)
+                } else {
+                    worlds.take(4).forEach { world ->
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            Text(
+                                text = world,
+                                style = MaterialTheme.typography.labelMedium,
+                                color = NsPalette.TextPrimary,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.weight(1f)
+                            )
+                            TextButton(
+                                enabled = !busy,
+                                onClick = {
+                                    busy = true
+                                    scope.launch {
+                                        val zip = withContext(Dispatchers.IO) {
+                                            NsWorldBackup.createBackup(instance.gameDir, world)
+                                        }
+                                        busy = false
+                                        localTick++
+                                        onMessage(
+                                            if (zip != null) "Backed up '$world' (${NsStorageEngine.formatStorageBytes(zip.length())})."
+                                            else "Failed to back up '$world'."
+                                        )
+                                    }
+                                }
+                            ) {
+                                Text("Backup", color = NsPalette.TextPrimary)
+                            }
+                        }
+                    }
+                }
+                if (backups.isNotEmpty()) {
+                    HorizontalDivider(color = NsPalette.Border)
+                    backups.take(4).forEach { entry ->
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            Text(
+                                text = "${entry.worldName} (${NsStorageEngine.formatStorageBytes(entry.sizeBytes)})",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = NsPalette.TextSecondary,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.weight(1f)
+                            )
+                            TextButton(
+                                enabled = !busy,
+                                onClick = {
+                                    busy = true
+                                    scope.launch {
+                                        val ok = withContext(Dispatchers.IO) {
+                                            NsWorldBackup.restoreBackup(instance.gameDir, entry.file)
+                                        }
+                                        busy = false
+                                        onMessage(if (ok) "Restored '${entry.worldName}'." else "Restore failed.")
+                                    }
+                                }
+                            ) {
+                                Text("Restore", color = NsPalette.Ready)
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            Button(
+                enabled = !busy,
+                onClick = onDismiss,
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = NsPalette.Accent,
+                    contentColor = NsPalette.OnAccent
+                )
+            ) {
+                Text("Done")
+            }
+        }
+    )
 }
 
 @Composable

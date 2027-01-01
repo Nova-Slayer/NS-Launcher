@@ -18,6 +18,13 @@ NS Launcher is an unofficial modified derivative of:
 
 Licensed under GNU GPL-3.0. See LICENSE for the full license text.
 
+Key modifications in NS Launcher v1.5.0:
+- Added NS Tools (Smart Crash Doctor, 1-Tap Auto-Tuner, Minecraft options.txt
+  Power Optimizer with backup/restore, Mod Health & Duplicate Scanner, and
+  shareable NS1: Setup Codes).
+- Added Auto-Cool Launch Guard, live Minecraft SLP ping dots on Quick Servers,
+  and auto-rotating world ZIP backups/restore in Storage Manager.
+
 Key modifications in NS Launcher v1.4.0:
 - Compact zero-overflow Play Hub layout, removed Background/GuideHost/Festival
   overlays and scaleIn transition texture passes, replaced BoxWithConstraints in

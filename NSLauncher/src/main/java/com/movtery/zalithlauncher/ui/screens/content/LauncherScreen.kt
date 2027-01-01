@@ -77,15 +77,21 @@ import com.movtery.zalithlauncher.game.version.installed.Version
 import com.movtery.zalithlauncher.game.version.installed.VersionsManager
 import com.movtery.zalithlauncher.nslauncher.DeviceSnapshot
 import com.movtery.zalithlauncher.nslauncher.FavoriteServer
+import com.movtery.zalithlauncher.nslauncher.ModHealthReport
+import com.movtery.zalithlauncher.nslauncher.ModIssueSeverity
 import com.movtery.zalithlauncher.nslauncher.NsDeviceMonitor
 import com.movtery.zalithlauncher.nslauncher.NsFavoriteServers
+import com.movtery.zalithlauncher.nslauncher.NsModScanner
 import com.movtery.zalithlauncher.nslauncher.NsModpackPreset
+import com.movtery.zalithlauncher.nslauncher.NsOptionsOptimizer
 import com.movtery.zalithlauncher.nslauncher.NsPlayHubState
 import com.movtery.zalithlauncher.nslauncher.NsRuntimeHelper
+import com.movtery.zalithlauncher.nslauncher.NsServerPing
 import com.movtery.zalithlauncher.nslauncher.NsStorageEngine
 import com.movtery.zalithlauncher.nslauncher.PlayAction
 import com.movtery.zalithlauncher.nslauncher.PowerProfile
 import com.movtery.zalithlauncher.nslauncher.PresetInstallResult
+import com.movtery.zalithlauncher.nslauncher.ServerPingResult
 import com.movtery.zalithlauncher.setting.GameSettings
 import com.movtery.zalithlauncher.setting.LauncherSettings
 import com.movtery.zalithlauncher.setting.RendererSettings
@@ -119,6 +125,14 @@ private sealed interface QuickSheet {
     data object Java : QuickSheet
 }
 
+private data class LaunchGuardPrompt(
+    val version: Version,
+    val shouldCool: Boolean,
+    val tempCelsius: Float,
+    val batteryPct: Int,
+    val modReport: ModHealthReport
+)
+
 @Composable
 fun LauncherScreen(
     backStackViewModel: ScreenBackStackViewModel,
@@ -131,6 +145,8 @@ fun LauncherScreen(
     onOpenFileManager: (String) -> Unit = {},
     onOpenJavaManager: () -> Unit = {},
     onOpenStorage: () -> Unit = {},
+    onOpenTools: () -> Unit = {},
+    onOpenVersionMods: (Version) -> Unit = {},
 ) {
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
@@ -150,6 +166,8 @@ fun LauncherScreen(
     var deviceSnapshot by remember { mutableStateOf<DeviceSnapshot?>(null) }
     var showAddServerDialog by remember { mutableStateOf(false) }
     var fpsInstallResult by remember { mutableStateOf<PresetInstallResult?>(null) }
+    var serverPings by remember { mutableStateOf<Map<String, ServerPingResult>>(emptyMap()) }
+    var launchGuardPrompt by remember { mutableStateOf<LaunchGuardPrompt?>(null) }
 
     // Poll telemetry only while resumed every 30s (lightweight, zero background drain)
     DisposableEffect(lifecycleOwner, context) {
@@ -189,6 +207,18 @@ fun LauncherScreen(
     }
     val favoriteServers = remember(serverRefreshTick) {
         NsFavoriteServers.parseServers(LauncherSettings.favoriteServers.getValue())
+    }
+    androidx.compose.runtime.LaunchedEffect(favoriteServers) {
+        if (favoriteServers.isEmpty()) {
+            serverPings = emptyMap()
+        } else {
+            val results = withContext(Dispatchers.IO) {
+                favoriteServers.take(6).associate { server ->
+                    server.address to NsServerPing.ping(server.address)
+                }
+            }
+            serverPings = results
+        }
     }
     val powerProfile = remember(configRefreshTick) {
         LauncherSettings.powerProfile.getValue()
@@ -460,6 +490,11 @@ fun LauncherScreen(
                                         onClick = { launchFpsPreset(activeVersion) }
                                     )
                                 }
+                                InstanceActionChip(
+                                    label = "Tools",
+                                    icon = R.drawable.ic_build_outlined,
+                                    onClick = onOpenTools
+                                )
                             }
                         }
                     }
@@ -607,6 +642,7 @@ fun LauncherScreen(
                         favoriteServers.forEach { server ->
                             QuickServerChip(
                                 server = server,
+                                ping = serverPings[server.address],
                                 onClick = {
                                     when {
                                         currentAccount == null -> toAccounts()
@@ -738,7 +774,39 @@ fun LauncherScreen(
                                         availableRuntimes = RuntimesManager.getRuntimes().map { it.javaVersion }
                                     )
                                 }
-                                PlayAction.Launch -> onLaunchGame(activeVersion)
+                                PlayAction.Launch -> {
+                                    val ver = activeVersion
+                                    if (ver == null) {
+                                        onLaunchGame(null)
+                                    } else {
+                                        scope.launch {
+                                            val guard = withContext(Dispatchers.IO) {
+                                                val snap = NsDeviceMonitor.readDeviceSnapshot(context)
+                                                val shouldCool = NsDeviceMonitor.recommendPowerProfile(
+                                                    batteryPct = snap.batteryPct,
+                                                    isCharging = snap.isCharging,
+                                                    tempCelsius = snap.tempCelsius
+                                                ) == PowerProfile.SAVER && powerProfile != PowerProfile.SAVER
+                                                val modReport = NsModScanner.scanGameDir(
+                                                    gameDir = ver.getGameDir(),
+                                                    loader = ver.getVersionInfo()?.primaryLoader?.loader,
+                                                    powerProfile = powerProfile
+                                                )
+                                                if (shouldCool || modReport.issues.any { it.severity == ModIssueSeverity.WARNING }) {
+                                                    LaunchGuardPrompt(
+                                                        version = ver,
+                                                        shouldCool = shouldCool,
+                                                        tempCelsius = snap.tempCelsius,
+                                                        batteryPct = snap.batteryPct,
+                                                        modReport = modReport
+                                                    )
+                                                } else null
+                                            }
+                                            if (guard != null) launchGuardPrompt = guard
+                                            else onLaunchGame(ver)
+                                        }
+                                    }
+                                }
                             }
                         }
                 ) {
@@ -861,6 +929,76 @@ fun LauncherScreen(
                     )
                 ) {
                     Text("Done")
+                }
+            }
+        )
+    }
+
+    launchGuardPrompt?.let { guard ->
+        AlertDialog(
+            onDismissRequest = { launchGuardPrompt = null },
+            containerColor = NsPalette.Card,
+            titleContentColor = NsPalette.TextPrimary,
+            textContentColor = NsPalette.TextSecondary,
+            title = { Text("Pre-Launch Check") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    if (guard.shouldCool) {
+                        val reason = buildString {
+                            if (guard.tempCelsius >= NsDeviceMonitor.WARM_TEMP_CELSIUS) {
+                                append(String.format(Locale.US, "Phone is warm (%.1f°C). ", guard.tempCelsius))
+                            }
+                            if (guard.batteryPct in 1..NsDeviceMonitor.LOW_BATTERY_PCT) {
+                                append("Battery is low (${guard.batteryPct}%). ")
+                            }
+                            append("Switch to Battery Saver + tuned options.txt?")
+                        }
+                        Text(reason, color = NsPalette.Warning, style = MaterialTheme.typography.bodySmall)
+                    }
+                    guard.modReport.issues.filter { it.severity == ModIssueSeverity.WARNING }.forEach { issue ->
+                        Text("• ${issue.title}: ${issue.detail}", style = MaterialTheme.typography.bodySmall)
+                    }
+                }
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        val ver = guard.version
+                        launchGuardPrompt = null
+                        if (guard.shouldCool) {
+                            applyPowerProfile(PowerProfile.SAVER)
+                            scope.launch {
+                                withContext(Dispatchers.IO) {
+                                    NsOptionsOptimizer.applyToGameDir(ver.getGameDir(), PowerProfile.SAVER)
+                                }
+                                onLaunchGame(ver)
+                            }
+                        } else {
+                            onLaunchGame(ver)
+                        }
+                    },
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = NsPalette.Accent,
+                        contentColor = NsPalette.OnAccent
+                    )
+                ) {
+                    Text(if (guard.shouldCool) "Cool & Launch" else "Launch Anyway")
+                }
+            },
+            dismissButton = {
+                Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                    if (guard.modReport.issues.any { it.severity == ModIssueSeverity.WARNING }) {
+                        TextButton(onClick = {
+                            val ver = guard.version
+                            launchGuardPrompt = null
+                            onOpenVersionMods(ver)
+                        }) {
+                            Text("Mods", color = NsPalette.TextPrimary)
+                        }
+                    }
+                    TextButton(onClick = { launchGuardPrompt = null }) {
+                        Text("Cancel", color = NsPalette.TextSecondary)
+                    }
                 }
             }
         )
@@ -997,9 +1135,15 @@ private fun MonitorMetric(
 @Composable
 private fun QuickServerChip(
     server: FavoriteServer,
+    ping: ServerPingResult?,
     onClick: () -> Unit,
     onRemove: () -> Unit
 ) {
+    val dotColor = when {
+        ping == null -> NsPalette.TextMuted
+        ping.online -> NsPalette.Ready
+        else -> NsPalette.Error
+    }
     Surface(
         shape = RoundedCornerShape(8.dp),
         color = NsPalette.Pill,
@@ -1011,20 +1155,28 @@ private fun QuickServerChip(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(4.dp)
         ) {
-            Icon(
-                painter = painterResource(R.drawable.ic_dns_outlined),
-                contentDescription = null,
-                tint = NsPalette.Ready,
-                modifier = Modifier.size(12.dp)
+            Box(
+                modifier = Modifier
+                    .size(7.dp)
+                    .clip(CircleShape)
+                    .background(dotColor)
             )
             Text(
                 text = server.name,
-                modifier = Modifier.widthIn(max = 140.dp),
+                modifier = Modifier.widthIn(max = 120.dp),
                 style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Medium),
                 color = NsPalette.TextPrimary,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
             )
+            if (ping?.online == true && ping.latencyMs > 0L) {
+                Text(
+                    text = "${ping.latencyMs}ms",
+                    style = MaterialTheme.typography.labelSmall.copy(fontSize = 9.sp),
+                    color = NsPalette.TextMuted,
+                    maxLines = 1
+                )
+            }
             Box(
                 modifier = Modifier
                     .size(20.dp)

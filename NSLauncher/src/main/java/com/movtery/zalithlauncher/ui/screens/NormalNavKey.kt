@@ -44,6 +44,10 @@ sealed interface NormalNavKey : TitledNavKey {
     @Serializable data object StorageManager : NormalNavKey {
         @Contextual override val title: AndroidStringText = androidText("Storage Manager")
     }
+    /** NS Launcher optimization, Crash Doctor & Setup Codes hub */
+    @Serializable data object NsTools : NormalNavKey {
+        @Contextual override val title: AndroidStringText = androidText("NS Tools")
+    }
     /** 账号管理嵌套子屏幕 */
     @Serializable
     sealed interface AccountManager : NormalNavKey {

@@ -8,6 +8,7 @@ on:
       - feat/ns-launcher-v1.2
       - feat/ns-launcher-v1.3
       - feat/ns-launcher-v1.4
+      - feat/ns-launcher-v1.5
     tags:
       - 'v*'
   workflow_dispatch:

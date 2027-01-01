@@ -105,6 +105,7 @@ import com.movtery.zalithlauncher.ui.screens.content.LicenseScreen
 import com.movtery.zalithlauncher.ui.screens.content.LogViewScreen
 import com.movtery.zalithlauncher.ui.screens.content.MoreHubScreen
 import com.movtery.zalithlauncher.ui.screens.content.MultiplayerScreen
+import com.movtery.zalithlauncher.ui.screens.content.NsToolsScreen
 import com.movtery.zalithlauncher.ui.screens.content.SettingsScreen
 import com.movtery.zalithlauncher.ui.screens.content.StorageManagerScreen
 import com.movtery.zalithlauncher.ui.screens.content.VersionExportScreen
@@ -540,6 +541,15 @@ private fun NavigationUI(
                 useClassEquality = true
             )
         }
+        val navigateToVersionMods: (Version) -> Unit = { version ->
+            val key = NestedNavKey.VersionSettings(version).apply {
+                backStack.clearWith(NormalNavKey.Versions.ModsManager)
+            }
+            screenBackStackModel.mainScreen.navigateTo(
+                screenKey = key,
+                useClassEquality = true
+            )
+        }
         val navigateToExport: (Version) -> Unit = { version ->
             screenBackStackModel.mainScreen.removeAndNavigateTo(
                 remove = NestedNavKey.VersionSettings::class,
@@ -588,11 +598,18 @@ private fun NavigationUI(
                         onOpenJavaManager = { openSettingsAt(NormalNavKey.Settings.JavaManager) },
                         onOpenStorage = {
                             screenBackStackModel.mainScreen.navigateTo(NormalNavKey.StorageManager)
-                        }
+                        },
+                        onOpenTools = {
+                            screenBackStackModel.mainScreen.navigateTo(NormalNavKey.NsTools)
+                        },
+                        onOpenVersionMods = navigateToVersionMods
                     )
                 }
                 entry<NormalNavKey.MoreHub> {
                     MoreHubScreen(
+                        onOpenTools = {
+                            screenBackStackModel.mainScreen.navigateTo(NormalNavKey.NsTools)
+                        },
                         onOpenStorage = {
                             screenBackStackModel.mainScreen.navigateTo(NormalNavKey.StorageManager)
                         },
@@ -630,6 +647,16 @@ private fun NavigationUI(
                             eventViewModel.sendEvent(EventViewModel.Event.OpenFileManager(rootPath = path))
                         },
                         onOpenJavaManager = { openSettingsAt(NormalNavKey.Settings.JavaManager) }
+                    )
+                }
+                entry<NormalNavKey.NsTools> {
+                    NsToolsScreen(
+                        onOpenStorage = {
+                            screenBackStackModel.mainScreen.navigateTo(NormalNavKey.StorageManager)
+                        },
+                        onOpenJavaManager = { openSettingsAt(NormalNavKey.Settings.JavaManager) },
+                        onOpenVersionMods = navigateToVersionMods,
+                        onOpenVersionSettings = navigateToVersions
                     )
                 }
                 entry<NestedNavKey.Settings> { key ->

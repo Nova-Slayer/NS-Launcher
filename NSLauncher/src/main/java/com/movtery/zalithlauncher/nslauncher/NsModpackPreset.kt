@@ -75,19 +75,35 @@ object NsModpackPreset {
         version: Version,
         searcher: ModrinthSearcher = ModrinthSearcher(),
         onProgress: (Float, String) -> Unit = { _, _ -> }
+    ): PresetInstallResult = installModSlugs(
+        version = version,
+        slugs = FPS_MOD_SLUGS,
+        searcher = searcher,
+        onProgress = onProgress
+    )
+
+    suspend fun installModSlugs(
+        version: Version,
+        slugs: List<String>,
+        searcher: ModrinthSearcher = ModrinthSearcher(),
+        onProgress: (Float, String) -> Unit = { _, _ -> }
     ): PresetInstallResult {
+        val targetSlugs = slugs.map { it.trim().lowercase(Locale.US) }.filter { it.isNotEmpty() }.distinct()
+        if (targetSlugs.isEmpty()) {
+            return PresetInstallResult(emptyList(), emptyList(), emptyList(), emptyList())
+        }
         val mcVer = version.getVersionInfo()?.minecraftVersion?.takeIf { it.isNotBlank() }
             ?: return PresetInstallResult(
                 installed = emptyList(),
                 skipped = emptyList(),
-                unavailable = FPS_MOD_SLUGS.map(::displayNameForSlug),
+                unavailable = targetSlugs.map(::displayNameForSlug),
                 failed = emptyList()
             )
         val loaderSlug = resolveLoaderSlug(version.getVersionInfo()?.primaryLoader?.loader)
             ?: return PresetInstallResult(
                 installed = emptyList(),
                 skipped = emptyList(),
-                unavailable = FPS_MOD_SLUGS.map(::displayNameForSlug),
+                unavailable = targetSlugs.map(::displayNameForSlug),
                 failed = emptyList()
             )
 
@@ -100,8 +116,8 @@ object NsModpackPreset {
         val unavailable = mutableListOf<String>()
         val failed = mutableListOf<String>()
 
-        val total = FPS_MOD_SLUGS.size.toFloat()
-        FPS_MOD_SLUGS.forEachIndexed { index, slug ->
+        val total = targetSlugs.size.toFloat()
+        targetSlugs.forEachIndexed { index, slug ->
             val label = displayNameForSlug(slug)
             onProgress(index / total, "Checking $label ($mcVer $loaderSlug)...")
 
