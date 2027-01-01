@@ -90,8 +90,10 @@ object NsModScanner {
             )
         }
 
-        // 3. Missing Fabric API check
-        val hasFabricApi = stems.any { it == "fabric-api" || it == "fabricapi" || it.startsWith("fabric-api") }
+        // 3. Missing Fabric API check (supports both modern `fabric-api` and legacy `fabric` jar names)
+        val hasFabricApi = stems.any {
+            it == "fabric-api" || it == "fabricapi" || it == "fabric" || it.startsWith("fabric-api")
+        }
         val nonApiCount = enabledJars.count { name ->
             val l = name.lowercase(Locale.US)
             !l.startsWith("sodium") && !l.startsWith("lithium") &&

@@ -57,6 +57,7 @@ import com.movtery.zalithlauncher.game.multirt.Runtime
 import com.movtery.zalithlauncher.game.multirt.RuntimesManager
 import com.movtery.zalithlauncher.game.renderer.Renderers
 import com.movtery.zalithlauncher.game.version.installed.Version
+import com.movtery.zalithlauncher.nslauncher.NsRuntimeHelper
 import com.movtery.zalithlauncher.nslauncher.PowerProfile
 import com.movtery.zalithlauncher.setting.GameSettings
 import com.movtery.zalithlauncher.setting.LauncherSettings
@@ -209,7 +210,7 @@ fun RamPickerSheet(
                             modifier = Modifier.clickable { sliderMb = mb.toFloat() }
                         ) {
                             Text(
-                                text = "${mb / 1024} GB",
+                                text = NsRuntimeHelper.formatRamMb(mb),
                                 modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
                                 style = MaterialTheme.typography.labelMedium,
                                 color = if (selected) NsPalette.Accent else NsPalette.TextSecondary

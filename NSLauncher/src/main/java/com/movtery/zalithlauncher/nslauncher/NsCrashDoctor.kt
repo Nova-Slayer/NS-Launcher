@@ -11,6 +11,7 @@
 package com.movtery.zalithlauncher.nslauncher
 
 import java.io.File
+import java.io.RandomAccessFile
 import java.util.Locale
 
 enum class CrashCategory {
@@ -45,7 +46,7 @@ data class CrashDiagnosis(
 object NsCrashDoctor {
     private val CLASS_VERSION_REGEX = Regex("class file version (\\d+)", RegexOption.IGNORE_CASE)
     private val REQUIRES_MOD_REGEX = Regex(
-        "(?:requires|missing dependency)[:\\s]+(?:any version of )?['\"]?([a-z][a-z0-9_-]{2,40})['\"]?",
+        "(?:requires|missing dependency)[:\\s]+(?:(?:any version of|version [^\\n]{1,64} of)\\s+)?['\"]?([a-z][a-z0-9_-]{2,40})['\"]?",
         RegexOption.IGNORE_CASE
     )
     private val GENERIC_MOD_WORDS = setOf("the", "mod", "mods", "and", "for", "with", "version", "java", "above", "below", "later")
@@ -170,19 +171,21 @@ object NsCrashDoctor {
 
     private fun readBoundedText(file: File, maxBytes: Int): String = runCatching {
         val len = file.length()
-        if (len <= maxBytes) {
-            file.readText()
-        } else {
-            val bytes = file.inputStream().use { input ->
-                val head = ByteArray(maxBytes / 2)
-                val headRead = input.read(head)
-                val skip = (len - maxBytes).coerceAtLeast(0L)
-                input.skip(skip)
-                val tail = input.readBytes()
-                val headStr = if (headRead > 0) String(head, 0, headRead) else ""
-                headStr + "\n" + String(tail.takeLast(maxBytes / 2).toByteArray())
+        if (len <= 0L) return@runCatching ""
+        if (len <= maxBytes) return@runCatching file.readText()
+        val half = maxBytes / 2
+        RandomAccessFile(file, "r").use { raf ->
+            val head = ByteArray(half)
+            raf.seek(0L)
+            val headRead = raf.read(head).coerceAtLeast(0)
+
+            val tailLen = (len - headRead).coerceIn(0L, half.toLong()).toInt()
+            val tail = ByteArray(tailLen)
+            if (tailLen > 0) {
+                raf.seek((len - tailLen).coerceAtLeast(0L))
+                raf.readFully(tail)
             }
-            bytes
+            String(head, 0, headRead) + "\n" + String(tail)
         }
     }.getOrDefault("")
 }

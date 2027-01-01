@@ -88,10 +88,7 @@ import com.movtery.zalithlauncher.ui.screens.content.elements.LocalLoginDialog
 import com.movtery.zalithlauncher.ui.screens.content.elements.LocalLoginOperation
 import com.movtery.zalithlauncher.ui.screens.content.elements.LoginMenuDialog
 import com.movtery.zalithlauncher.ui.screens.content.elements.LoginMenuOperation
-import com.movtery.zalithlauncher.ui.screens.content.elements.MicrosoftLoginMethodDialog
 import com.movtery.zalithlauncher.ui.screens.content.elements.MicrosoftLoginOperation
-import com.movtery.zalithlauncher.ui.screens.content.elements.MicrosoftLoginTipDialog
-import com.movtery.zalithlauncher.ui.screens.content.elements.MicrosoftReloginDialog
 import com.movtery.zalithlauncher.ui.screens.content.elements.OtherAccountReloginDialog
 import com.movtery.zalithlauncher.ui.screens.content.elements.OtherLoginOperation
 import com.movtery.zalithlauncher.ui.screens.content.elements.OtherServerLoginDialog
@@ -861,19 +858,15 @@ private fun AccountOperation(
 
         is AccountOperation.OnRelogin -> {
             if (operation.account.isMicrosoftAccount()) {
-                MicrosoftReloginDialog(
-                    onDismissRequest = {
-                        actions.onIntent(AccountManageIntent.UpdateAccountOp(AccountOperation.None))
-                    },
-                    onConfirm = {
-                        actions.onIntent(AccountManageIntent.UpdateAccountOp(AccountOperation.None))
-                        actions.onIntent(
-                            AccountManageIntent.UpdateMicrosoftLoginOp(
-                                MicrosoftLoginOperation.SelectBrowser
-                            )
+                LaunchedEffect(operation) {
+                    actions.submitError(
+                        ErrorViewModel.ThrowableMessage(
+                            title = androidText("Local accounts only"),
+                            message = androidText("Microsoft login is disabled in NS Launcher. Please use a local offline profile.")
                         )
-                    }
-                )
+                    )
+                    actions.onIntent(AccountManageIntent.UpdateAccountOp(AccountOperation.None))
+                }
             } else {
                 OtherAccountReloginDialog(
                     account = operation.account,

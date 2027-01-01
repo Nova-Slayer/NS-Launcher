@@ -21,12 +21,15 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -856,6 +859,7 @@ private fun WorldBackupsDialog(
     var worlds by remember { mutableStateOf<List<String>>(emptyList()) }
     var backups by remember { mutableStateOf<List<WorldBackupEntry>>(emptyList()) }
     var busy by remember { mutableStateOf(false) }
+    var dialogFeedback by remember { mutableStateOf<String?>(null) }
     var localTick by remember { mutableIntStateOf(0) }
 
     LaunchedEffect(instance.gameDir, localTick) {
@@ -879,75 +883,124 @@ private fun WorldBackupsDialog(
                     style = MaterialTheme.typography.labelSmall,
                     color = NsPalette.TextMuted
                 )
-                if (worlds.isEmpty()) {
-                    Text("No worlds found in saves/.", style = MaterialTheme.typography.bodySmall)
-                } else {
-                    worlds.take(4).forEach { world ->
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.SpaceBetween
-                        ) {
-                            Text(
-                                text = world,
-                                style = MaterialTheme.typography.labelMedium,
-                                color = NsPalette.TextPrimary,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                                modifier = Modifier.weight(1f)
-                            )
-                            TextButton(
-                                enabled = !busy,
-                                onClick = {
-                                    busy = true
-                                    scope.launch {
-                                        val zip = withContext(Dispatchers.IO) {
-                                            NsWorldBackup.createBackup(instance.gameDir, world)
-                                        }
-                                        busy = false
-                                        localTick++
-                                        onMessage(
-                                            if (zip != null) "Backed up '$world' (${NsStorageEngine.formatStorageBytes(zip.length())})."
-                                            else "Failed to back up '$world'."
-                                        )
-                                    }
-                                }
+                dialogFeedback?.let { msg ->
+                    Text(
+                        text = msg,
+                        style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Medium),
+                        color = NsPalette.TextPrimary
+                    )
+                }
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(max = 220.dp)
+                        .verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    if (worlds.isEmpty()) {
+                        Text("No worlds found in saves/.", style = MaterialTheme.typography.bodySmall)
+                    } else {
+                        worlds.forEach { world ->
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.SpaceBetween
                             ) {
-                                Text("Backup", color = NsPalette.TextPrimary)
+                                Text(
+                                    text = world,
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color = NsPalette.TextPrimary,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                    modifier = Modifier.weight(1f)
+                                )
+                                TextButton(
+                                    enabled = !busy,
+                                    onClick = {
+                                        busy = true
+                                        scope.launch {
+                                            val zip = withContext(Dispatchers.IO) {
+                                                NsWorldBackup.createBackup(instance.gameDir, world)
+                                            }
+                                            val msg = if (zip != null) {
+                                                "Backed up '$world' (${NsStorageEngine.formatStorageBytes(zip.length())})."
+                                            } else {
+                                                "Failed to back up '$world'."
+                                            }
+                                            busy = false
+                                            dialogFeedback = msg
+                                            localTick++
+                                            onMessage(msg)
+                                        }
+                                    }
+                                ) {
+                                    Text("Backup", color = NsPalette.TextPrimary)
+                                }
                             }
                         }
                     }
-                }
-                if (backups.isNotEmpty()) {
-                    HorizontalDivider(color = NsPalette.Border)
-                    backups.take(4).forEach { entry ->
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.SpaceBetween
-                        ) {
-                            Text(
-                                text = "${entry.worldName} (${NsStorageEngine.formatStorageBytes(entry.sizeBytes)})",
-                                style = MaterialTheme.typography.labelSmall,
-                                color = NsPalette.TextSecondary,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                                modifier = Modifier.weight(1f)
-                            )
-                            TextButton(
-                                enabled = !busy,
-                                onClick = {
-                                    busy = true
-                                    scope.launch {
-                                        val ok = withContext(Dispatchers.IO) {
-                                            NsWorldBackup.restoreBackup(instance.gameDir, entry.file)
-                                        }
-                                        busy = false
-                                        onMessage(if (ok) "Restored '${entry.worldName}'." else "Restore failed.")
-                                    }
-                                }
+                    if (backups.isNotEmpty()) {
+                        HorizontalDivider(color = NsPalette.Border)
+                        backups.forEach { entry ->
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(4.dp)
                             ) {
-                                Text("Restore", color = NsPalette.Ready)
+                                Text(
+                                    text = "${entry.worldName} (${NsStorageEngine.formatStorageBytes(entry.sizeBytes)})",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = NsPalette.TextSecondary,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                    modifier = Modifier.weight(1f)
+                                )
+                                TextButton(
+                                    enabled = !busy,
+                                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp),
+                                    onClick = {
+                                        busy = true
+                                        scope.launch {
+                                            val ok = withContext(Dispatchers.IO) {
+                                                NsWorldBackup.restoreBackup(instance.gameDir, entry.file)
+                                            }
+                                            val msg = if (ok) "Restored '${entry.worldName}'." else "Restore failed."
+                                            busy = false
+                                            dialogFeedback = msg
+                                            onMessage(msg)
+                                        }
+                                    }
+                                ) {
+                                    Text("Restore", color = NsPalette.Ready)
+                                }
+                                IconButton(
+                                    enabled = !busy,
+                                    modifier = Modifier.size(28.dp),
+                                    onClick = {
+                                        busy = true
+                                        scope.launch {
+                                            val deleted = withContext(Dispatchers.IO) {
+                                                entry.file.delete()
+                                            }
+                                            val msg = if (deleted) {
+                                                "Deleted backup for '${entry.worldName}'."
+                                            } else {
+                                                "Could not delete backup."
+                                            }
+                                            busy = false
+                                            dialogFeedback = msg
+                                            localTick++
+                                            onMessage(msg)
+                                        }
+                                    }
+                                ) {
+                                    Icon(
+                                        painter = painterResource(R.drawable.ic_delete_outlined),
+                                        contentDescription = "Delete backup",
+                                        tint = NsPalette.TextSecondary,
+                                        modifier = Modifier.size(16.dp)
+                                    )
+                                }
                             }
                         }
                     }

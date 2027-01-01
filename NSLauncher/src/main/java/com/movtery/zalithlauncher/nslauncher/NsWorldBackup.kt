@@ -59,7 +59,10 @@ object NsWorldBackup {
                     createdAtMillis = file.lastModified()
                 )
             }
-            ?.sortedByDescending { it.createdAtMillis }
+            ?.sortedWith(
+                compareByDescending<WorldBackupEntry> { it.createdAtMillis }
+                    .thenByDescending { it.file.name }
+            )
             .orEmpty()
     }
 
@@ -76,8 +79,13 @@ object NsWorldBackup {
         val backupDir = File(gameDir, BACKUPS_FOLDER)
         if (!backupDir.exists() && !backupDir.mkdirs()) return null
 
-        val stamp = SimpleDateFormat("yyyyMMdd_HHmmss", Locale.US).format(Date(nowMillis))
-        val targetZip = File(backupDir, "${safeWorld}__${stamp}.zip")
+        val stamp = SimpleDateFormat("yyyyMMdd_HHmmss_SSS", Locale.US).format(Date(nowMillis))
+        var targetZip = File(backupDir, "${safeWorld}__${stamp}.zip")
+        var suffix = 1
+        while (targetZip.exists()) {
+            targetZip = File(backupDir, "${safeWorld}__${stamp}_${suffix}.zip")
+            suffix++
+        }
 
         runCatching {
             ZipOutputStream(FileOutputStream(targetZip)).use { zos ->
@@ -90,13 +98,17 @@ object NsWorldBackup {
         }
 
         // Auto-rotate: keep only newest `maxKeep` backups per world
+        targetZip.setLastModified(nowMillis)
         val keepCount = maxKeep.coerceAtLeast(1)
         val sameWorld = backupDir.listFiles()
             ?.filter {
                 it.isFile && it.extension.equals("zip", ignoreCase = true) &&
                     it.nameWithoutExtension.startsWith("${safeWorld}__")
             }
-            ?.sortedByDescending { it.lastModified() }
+            ?.sortedWith(
+                compareByDescending<File> { it.lastModified() }
+                    .thenByDescending { it.name }
+            )
             .orEmpty()
         sameWorld.drop(keepCount).forEach { it.delete() }
 
@@ -109,16 +121,26 @@ object NsWorldBackup {
             .substringBeforeLast("__", missingDelimiterValue = backupFile.nameWithoutExtension)
         val safeWorld = sanitizeSegment(worldName) ?: return false
         val targetDir = File(File(gameDir, "saves"), safeWorld)
-        if (!targetDir.exists() && !targetDir.mkdirs()) return false
-        val targetCanonical = targetDir.canonicalPath + File.separator
+        val backupDir = File(gameDir, BACKUPS_FOLDER)
+        if (!backupDir.exists() && !backupDir.mkdirs()) return false
+        val restoreStamp = System.currentTimeMillis()
+        var stagingDir = File(backupDir, ".restore_$restoreStamp")
+        var stagingSuffix = 1
+        while (stagingDir.exists()) {
+            stagingDir = File(backupDir, ".restore_${restoreStamp}_$stagingSuffix")
+            stagingSuffix++
+        }
+        if (!stagingDir.mkdirs()) return false
+        val stagingCanonical = stagingDir.canonicalPath + File.separator
 
-        return runCatching {
+        return try {
+            var extractedFiles = 0
             ZipInputStream(FileInputStream(backupFile)).use { zis ->
                 val buffer = ByteArray(8192)
                 while (true) {
                     val entry = zis.nextEntry ?: break
-                    val outFile = File(targetDir, entry.name)
-                    if (!outFile.canonicalPath.startsWith(targetCanonical)) {
+                    val outFile = File(stagingDir, entry.name)
+                    if (!outFile.canonicalPath.startsWith(stagingCanonical)) {
                         throw SecurityException("Blocked zip-slip entry: ${entry.name}")
                     }
                     if (entry.isDirectory) {
@@ -132,12 +154,20 @@ object NsWorldBackup {
                                 fos.write(buffer, 0, read)
                             }
                         }
+                        extractedFiles++
                     }
                     zis.closeEntry()
                 }
             }
+            if (extractedFiles == 0) return false
+            if (!targetDir.exists() && !targetDir.mkdirs()) return false
+            stagingDir.copyRecursively(targetDir, overwrite = true)
             true
-        }.getOrDefault(false)
+        } catch (_: Throwable) {
+            false
+        } finally {
+            stagingDir.deleteRecursively()
+        }
     }
 
     private fun zipDirRecursive(root: File, current: File, zos: ZipOutputStream) {

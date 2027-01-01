@@ -544,4 +544,66 @@ class NsLauncherConfigTest {
             tempRoot.deleteRecursively()
         }
     }
+
+    @Test
+    fun crashDoctor_parsesVersionedDependencyAndLargeBoundedLog() {
+        val depErr = NsCrashDoctor.diagnoseCrash(
+            "Mod resolution failed: mod foo requires version 0.100.0 or later of fabric-api"
+        )
+        assertNotNull(depErr)
+        assertEquals(CrashFixAction.OpenMods("fabric-api"), depErr!!.action)
+
+        val tempRoot = java.nio.file.Files.createTempDirectory("ns_crash_test").toFile()
+        try {
+            val logsDir = java.io.File(tempRoot, "logs").apply { mkdirs() }
+            val filler = "INFO [main/INFO] tick filler line for bounded scan test\n".repeat(4000)
+            java.io.File(logsDir, "latest.log").writeText(
+                filler + "\njava.lang.OutOfMemoryError: Java heap space\n"
+            )
+            val diag = NsCrashDoctor.scanLatestCrash(gameDir = tempRoot, launcherCrashFile = null)
+            assertNotNull(diag)
+            assertEquals(CrashCategory.OUT_OF_MEMORY, diag!!.category)
+        } finally {
+            tempRoot.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun worldBackup_sameTimestampUniqueAndCorruptRestoreSafe() {
+        val tempRoot = java.nio.file.Files.createTempDirectory("ns_backup_edge_test").toFile()
+        try {
+            val worldDir = java.io.File(tempRoot, "saves/EdgeWorld").apply { mkdirs() }
+            val levelDat = java.io.File(worldDir, "level.dat").apply { writeText("good-world") }
+
+            val fixedNow = 1_700_000_000_000L
+            val b1 = NsWorldBackup.createBackup(tempRoot, "EdgeWorld", maxKeep = 5, nowMillis = fixedNow)
+            val b2 = NsWorldBackup.createBackup(tempRoot, "EdgeWorld", maxKeep = 5, nowMillis = fixedNow)
+            assertNotNull(b1)
+            assertNotNull(b2)
+            assertFalse(b1!!.absolutePath == b2!!.absolutePath)
+            assertEquals(2, NsWorldBackup.listBackups(tempRoot).size)
+
+            val corruptZip = java.io.File(tempRoot, "${NsWorldBackup.BACKUPS_FOLDER}/EdgeWorld__corrupt.zip")
+            corruptZip.writeText("not-a-zip")
+            assertFalse(NsWorldBackup.restoreBackup(tempRoot, corruptZip))
+            assertEquals("good-world", levelDat.readText())
+        } finally {
+            tempRoot.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun modScanner_acceptsLegacyFabricApiJarName() {
+        val report = NsModScanner.scanMods(
+            modFileNames = listOf(
+                "fabric-0.92.0+1.20.1.jar",
+                "sodium-fabric-0.5.8.jar",
+                "journeymap-1.20.1.jar"
+            ),
+            shaderFileNames = emptyList(),
+            loader = com.movtery.zalithlauncher.game.addons.modloader.ModLoader.FABRIC,
+            powerProfile = PowerProfile.BALANCED
+        )
+        assertFalse(report.issues.any { it.title.contains("Fabric API") })
+    }
 }

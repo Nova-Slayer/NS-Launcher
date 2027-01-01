@@ -112,6 +112,9 @@ import com.movtery.zalithlauncher.viewmodel.ScreenBackStackViewModel
 import java.util.Locale
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
@@ -213,8 +216,10 @@ fun LauncherScreen(
             serverPings = emptyMap()
         } else {
             val results = withContext(Dispatchers.IO) {
-                favoriteServers.take(6).associate { server ->
-                    server.address to NsServerPing.ping(server.address)
+                coroutineScope {
+                    favoriteServers.take(6).map { server ->
+                        async { server.address to NsServerPing.ping(server.address) }
+                    }.awaitAll().toMap()
                 }
             }
             serverPings = results

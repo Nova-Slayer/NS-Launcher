@@ -18,6 +18,18 @@ NS Launcher is an unofficial modified derivative of:
 
 Licensed under GNU GPL-3.0. See LICENSE for the full license text.
 
+Key modifications in NS Launcher v1.5.1:
+- Deep bug audit & hardening: bounded RandomAccessFile reads and improved
+  dependency regex in Crash Doctor, strict Java 8 Auto-Tuner matching,
+  device-ceiling RAM bump guard, Setup Code mod-import toast feedback,
+  clipboard null safety, scrollable World Backups dialog with delete action,
+  atomic staged world restore & deterministic rotation, legacy Fabric API jar
+  detection, parallel SLP server pings, offline-only relogin handling,
+  proper Settings pop transition, and human-readable RAM preset chips.
+- Repository cleanup: removed internal planning docs, unused PetLib Blender
+  rigging scripts, and replaced bilingual issue templates with English
+  NS Launcher templates.
+
 Key modifications in NS Launcher v1.5.0:
 - Added NS Tools (Smart Crash Doctor, 1-Tap Auto-Tuner, Minecraft options.txt
   Power Optimizer with backup/restore, Mod Health & Duplicate Scanner, and

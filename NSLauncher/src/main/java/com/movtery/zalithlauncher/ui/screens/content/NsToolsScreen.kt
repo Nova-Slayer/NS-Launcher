@@ -14,6 +14,7 @@ import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
 import android.os.Build
+import android.widget.Toast
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -112,6 +113,7 @@ fun NsToolsScreen(
     var crashDiagnosis by remember { mutableStateOf<CrashDiagnosis?>(null) }
     var modReport by remember { mutableStateOf<ModHealthReport?>(null) }
     var hasOptionsBackup by remember { mutableStateOf(false) }
+    var deviceTotalRamMb by remember { mutableIntStateOf(0) }
     var importCodeInput by remember { mutableStateOf("") }
 
     LaunchedEffect(activeVersion, refreshTick) {
@@ -154,11 +156,12 @@ fun NsToolsScreen(
                 crashDiagnosis = diagnosis
                 modReport = mods
                 hasOptionsBackup = backupExists
+                deviceTotalRamMb = snapshot.totalRamMb
             }
         }
     }
 
-    val applyPowerProfileAndOptions: (PowerProfile, Boolean) -> Unit = { profile, writeOptions ->
+    val applyPowerProfileAndOptions: (PowerProfile, Boolean, Boolean) -> Unit = { profile, writeOptions, showBanner ->
         LauncherSettings.powerProfile.save(profile)
         RendererSettings.resolutionRule.save(ResolutionRule.PERCENTAGE)
         RendererSettings.resolutionRatio.save(profile.resolutionRatio)
@@ -169,10 +172,12 @@ fun NsToolsScreen(
                 val ok = withContext(Dispatchers.IO) {
                     NsOptionsOptimizer.applyToGameDir(activeVersion.getGameDir(), profile)
                 }
-                statusBanner = if (ok) {
-                    "Applied ${profile.displayName} graphics preset to options.txt (backup saved)."
-                } else {
-                    "Could not update options.txt."
+                if (showBanner) {
+                    statusBanner = if (ok) {
+                        "Applied ${profile.displayName} graphics preset to options.txt (backup saved)."
+                    } else {
+                        "Could not update options.txt."
+                    }
                 }
                 refreshTick++
             }
@@ -276,7 +281,7 @@ fun NsToolsScreen(
                         enabled = rec != null,
                         onClick = {
                             if (rec != null) {
-                                applyPowerProfileAndOptions(rec.powerProfile, activeVersion != null)
+                                applyPowerProfileAndOptions(rec.powerProfile, activeVersion != null, false)
                                 RendererSettings.vulkanDriver.save(DriverPluginManager.SYSTEM_DRIVER_ID)
                                 RendererSettings.zinkPreferSystemDriver.save(true)
 
@@ -286,8 +291,12 @@ fun NsToolsScreen(
                                             it.getRendererName().contains(name.substringBefore(' '), ignoreCase = true)
                                     }
                                 }
-                                val targetRuntime = RuntimesManager.getExactJreName(rec.javaMajor)
-                                    ?: RuntimesManager.getNearestJreName(rec.javaMajor)
+                                val targetRuntime = if (rec.javaMajor == 8) {
+                                    RuntimesManager.getExactJreName(8)
+                                } else {
+                                    RuntimesManager.getExactJreName(rec.javaMajor)
+                                        ?: RuntimesManager.getNearestJreName(rec.javaMajor)
+                                }
 
                                 if (activeVersion != null) {
                                     val cfg = activeVersion.getVersionConfig()
@@ -300,7 +309,12 @@ fun NsToolsScreen(
                                     if (targetRuntime != null) GameSettings.javaRuntime.save(targetRuntime)
                                     if (targetRenderer != null) RendererSettings.renderer.save(targetRenderer.getUniqueIdentifier())
                                 }
-                                statusBanner = "Auto-Tuned: ${NsRuntimeHelper.formatRamMb(rec.ramMb)} RAM, Java ${rec.javaMajor}, " +
+                                val javaNote = if (rec.javaMajor == 8 && targetRuntime == null) {
+                                    "Java 8 missing (import Internal-8)"
+                                } else {
+                                    "Java ${rec.javaMajor}"
+                                }
+                                statusBanner = "Auto-Tuned: ${NsRuntimeHelper.formatRamMb(rec.ramMb)} RAM, $javaNote, " +
                                     "${targetRenderer?.getRendererName() ?: "Default"}, ${rec.powerProfile.shortLabel} mode."
                                 refreshTick++
                             }
@@ -355,12 +369,21 @@ fun NsToolsScreen(
                                     }
                                     is CrashFixAction.BumpRam -> {
                                         if (activeVersion != null) {
+                                            val safeMaxRam = if (deviceTotalRamMb > 0) {
+                                                (deviceTotalRamMb - 1536).coerceAtLeast(1024)
+                                            } else {
+                                                4096
+                                            }
                                             val cfg = activeVersion.getVersionConfig()
                                             val cur = cfg.ramAllocation.takeIf { it >= 256 } ?: GameSettings.ramAllocation.getOrMin()
-                                            val next = (cur + act.deltaMb).coerceAtMost(6144)
-                                            cfg.ramAllocation = next
-                                            cfg.save()
-                                            statusBanner = "Raised RAM to ${NsRuntimeHelper.formatRamMb(next)}."
+                                            if (cur >= safeMaxRam) {
+                                                statusBanner = "RAM is already at safe device ceiling (${NsRuntimeHelper.formatRamMb(safeMaxRam)})."
+                                            } else {
+                                                val next = (cur + act.deltaMb).coerceAtMost(safeMaxRam)
+                                                cfg.ramAllocation = next
+                                                cfg.save()
+                                                statusBanner = "Raised RAM to ${NsRuntimeHelper.formatRamMb(next)}."
+                                            }
                                         }
                                     }
                                     is CrashFixAction.OpenMods -> {
@@ -405,7 +428,7 @@ fun NsToolsScreen(
                     PowerProfile.entries.forEach { profile ->
                         OutlinedButton(
                             enabled = activeVersion != null,
-                            onClick = { applyPowerProfileAndOptions(profile, true) },
+                            onClick = { applyPowerProfileAndOptions(profile, true, true) },
                             modifier = Modifier.weight(1f),
                             shape = RoundedCornerShape(9.dp),
                             contentPadding = PaddingValues(horizontal = 8.dp, vertical = 6.dp),
@@ -423,6 +446,7 @@ fun NsToolsScreen(
                                         NsOptionsOptimizer.restoreBackup(activeVersion.getGameDir())
                                     }
                                     statusBanner = if (restored) "Restored original options.txt." else "No backup found."
+                                    refreshTick++
                                 }
                             },
                             shape = RoundedCornerShape(9.dp),
@@ -518,8 +542,12 @@ fun NsToolsScreen(
                                     )
                                     val code = NsSetupCode.encodeSetupCode(preset)
                                     val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
-                                    cm?.setPrimaryClip(ClipData.newPlainText("NS Setup Code", code))
-                                    statusBanner = "Copied setup code (${code.length} chars) to clipboard!"
+                                    if (cm != null) {
+                                        cm.setPrimaryClip(ClipData.newPlainText("NS Setup Code", code))
+                                        statusBanner = "Copied setup code (${code.length} chars) to clipboard!"
+                                    } else {
+                                        statusBanner = "Clipboard unavailable."
+                                    }
                                 }
                             },
                             shape = RoundedCornerShape(10.dp),
@@ -556,39 +584,55 @@ fun NsToolsScreen(
                                 } else {
                                     val profile = runCatching { PowerProfile.valueOf(preset.powerProfile) }
                                         .getOrDefault(PowerProfile.BALANCED)
-                                    applyPowerProfileAndOptions(profile, activeVersion != null)
+                                    applyPowerProfileAndOptions(profile, activeVersion != null, false)
                                     val matchedRenderer = Renderers.getRenderers().firstOrNull {
                                         preset.rendererName.isNotBlank() &&
                                             it.getRendererName().equals(preset.rendererName, ignoreCase = true)
                                     }
+                                    var modNote = ""
                                     if (activeVersion != null) {
                                         activeVersion.getVersionConfig().apply {
                                             ramAllocation = preset.ramMb
                                             if (matchedRenderer != null) renderer = matchedRenderer.getUniqueIdentifier()
                                             save()
                                         }
-                                        if (preset.modSlugs.isNotEmpty() &&
-                                            NsModpackPreset.resolveLoaderSlug(activeVersion.getVersionInfo()?.primaryLoader?.loader) != null
-                                        ) {
+                                        val hasFabricOrQuilt = NsModpackPreset.resolveLoaderSlug(
+                                            activeVersion.getVersionInfo()?.primaryLoader?.loader
+                                        ) != null
+                                        if (preset.modSlugs.isNotEmpty() && hasFabricOrQuilt) {
+                                            val appContext = context.applicationContext
+                                            modNote = " Downloading ${preset.modSlugs.size} mod(s)…"
                                             TaskSystem.submitTask(
                                                 Task.runTask(
                                                     id = "ns_setup_mods_${activeVersion.getVersionName()}",
                                                     dispatcher = Dispatchers.IO,
                                                     task = { task ->
-                                                        NsModpackPreset.installModSlugs(activeVersion, preset.modSlugs) { p, m ->
+                                                        val result = NsModpackPreset.installModSlugs(activeVersion, preset.modSlugs) { p, m ->
                                                             task.updateProgress(p)
                                                             task.updateMessage(androidText(m))
+                                                        }
+                                                        val parts = buildList {
+                                                            if (result.installed.isNotEmpty()) add("Installed ${result.installed.size}")
+                                                            if (result.skipped.isNotEmpty()) add("Skipped ${result.skipped.size}")
+                                                            if (result.unavailable.isNotEmpty()) add("Unavailable ${result.unavailable.size}")
+                                                            if (result.failed.isNotEmpty()) add("Failed ${result.failed.size}")
+                                                        }
+                                                        val summary = if (parts.isEmpty()) "Setup mods: no changes." else "Setup mods: ${parts.joinToString(", ")}."
+                                                        withContext(Dispatchers.Main) {
+                                                            Toast.makeText(appContext, summary, Toast.LENGTH_LONG).show()
                                                         }
                                                     }
                                                 )
                                             )
+                                        } else if (preset.modSlugs.isNotEmpty()) {
+                                            modNote = " Mods skipped (requires Fabric/Quilt)."
                                         }
                                     } else {
                                         GameSettings.ramAllocation.save(preset.ramMb)
                                         if (matchedRenderer != null) RendererSettings.renderer.save(matchedRenderer.getUniqueIdentifier())
                                     }
                                     importCodeInput = ""
-                                    statusBanner = "Imported '${preset.name}' (${profile.shortLabel}, ${NsRuntimeHelper.formatRamMb(preset.ramMb)})."
+                                    statusBanner = "Imported '${preset.name}' (${profile.shortLabel}, ${NsRuntimeHelper.formatRamMb(preset.ramMb)}).$modNote"
                                     refreshTick++
                                 }
                             },
