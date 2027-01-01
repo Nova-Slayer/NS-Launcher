@@ -82,7 +82,7 @@ private val CURSEFORGE_INTERCEPTOR = Interceptor { chain ->
     val request = chain.request()
     if (isCurseForgeHost(request.url.host)) {
         val apiKey = BuildKeys.CURSEFORGE_API
-        if (apiKey.isNotBlank()) {
+        if (com.movtery.zalithlauncher.nslauncher.NsRuntimeHelper.isApiKeyConfigured(apiKey)) {
             val newRequest = request.newBuilder()
                 .header("x-api-key", apiKey)
                 .build()
@@ -147,7 +147,7 @@ val GLOBAL_CLIENT = HttpClient(OkHttp) {
     requestPipeline.intercept(HttpRequestPipeline.State) {
         if (isCurseForgeHost(context.url.host)) {
             val apiKey = BuildKeys.CURSEFORGE_API
-            if (apiKey.isNotBlank()) {
+            if (com.movtery.zalithlauncher.nslauncher.NsRuntimeHelper.isApiKeyConfigured(apiKey)) {
                 context.header("x-api-key", apiKey)
             }
         }

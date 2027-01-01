@@ -222,4 +222,39 @@ class NsLauncherConfigTest {
         assertTrue(PowerProfile.PERFORMANCE.requestMaxRefreshRate)
         assertEquals(100, PowerProfile.PERFORMANCE.resolutionRatio)
     }
+
+    @Test
+    fun pickAutoRuntimeName_enforcesJava8OverNewerGlobalDefault() {
+        assertEquals(
+            "Internal-8",
+            NsRuntimeHelper.pickAutoRuntimeName(
+                currentRuntimeName = "Internal-17",
+                currentMajorVersion = 17,
+                targetMajorVersion = 8,
+                exactJava8Name = "Internal-8",
+                nearestTargetName = "Internal-8"
+            )
+        )
+    }
+
+    @Test
+    fun pickAutoRuntimeName_upgradesFromJava8ToJava21ForModernMc() {
+        assertEquals(
+            "Internal-21",
+            NsRuntimeHelper.pickAutoRuntimeName(
+                currentRuntimeName = "Internal-8",
+                currentMajorVersion = 8,
+                targetMajorVersion = 21,
+                exactJava8Name = "Internal-8",
+                nearestTargetName = "Internal-21"
+            )
+        )
+    }
+
+    @Test
+    fun formatRamMb_formatsCleanlyWithoutNoisyDecimals() {
+        assertEquals("4 GB", NsRuntimeHelper.formatRamMb(4096))
+        assertEquals("2.5 GB", NsRuntimeHelper.formatRamMb(2560))
+        assertEquals("1000 MB", NsRuntimeHelper.formatRamMb(1000))
+    }
 }

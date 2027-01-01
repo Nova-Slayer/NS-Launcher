@@ -99,7 +99,7 @@ fun AboutInfoScreen(
                 ) {
                     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                         ButtonIconItem(
-                            icon = painterResource(R.drawable.ic_launcher_foreground),
+                            icon = painterResource(R.drawable.img_ns_launcher_logo),
                             title = BuildKeys.LAUNCHER_NAME,
                             text = "Version ${BuildConfig.VERSION_NAME} · Designed & Built by Nova Slayer",
                             button = {
@@ -130,7 +130,7 @@ fun AboutInfoScreen(
                             icon = painterResource(R.drawable.img_launcher_pojav),
                             title = "PojavLauncher",
                             text = "Core JVM & rendering engine (GPL-3.0)",
-                            openLicense = { openLicense(R.raw.lgpl_3_license) },
+                            openLicense = { openLicense(R.raw.gpl_3_license) },
                             openLink = { openLink("https://github.com/PojavLauncherTeam/PojavLauncher") }
                         )
                         LinkIconItem(

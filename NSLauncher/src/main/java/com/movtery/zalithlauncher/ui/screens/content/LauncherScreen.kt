@@ -472,7 +472,7 @@ fun LauncherScreen(
                     QuickSetupChip(
                         modifier = Modifier.weight(1f),
                         label = "RAM",
-                        value = "${ramEffective.value / 1024f}".trimEnd('0').trimEnd('.') + " GB",
+                        value = NsRuntimeHelper.formatRamMb(ramEffective.value),
                         overridden = ramEffective.isOverridden,
                         enabled = activeVersion != null,
                         onClick = { activeSheet = QuickSheet.Ram }

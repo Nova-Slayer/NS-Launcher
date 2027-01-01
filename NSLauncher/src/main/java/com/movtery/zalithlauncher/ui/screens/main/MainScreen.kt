@@ -204,14 +204,20 @@ fun MainScreen(
                         submitError = submitError
                     )
                 }
+            }
 
-                androidx.compose.animation.AnimatedVisibility(
-                    visible = hasActiveTasks,
-                    enter = fadeIn(),
-                    exit = fadeOut(),
+            // Docked task bar above bottom nav so it never overlaps buttons/lists
+            androidx.compose.animation.AnimatedVisibility(
+                visible = hasActiveTasks,
+                enter = fadeIn(),
+                exit = fadeOut()
+            ) {
+                Box(
                     modifier = Modifier
-                        .align(Alignment.BottomCenter)
-                        .padding(bottom = 8.dp)
+                        .fillMaxWidth()
+                        .background(NsPalette.NavBar)
+                        .padding(horizontal = 12.dp, vertical = 5.dp),
+                    contentAlignment = Alignment.Center
                 ) {
                     FloatingTaskPill(
                         count = tasks.size + taskFlows.size,

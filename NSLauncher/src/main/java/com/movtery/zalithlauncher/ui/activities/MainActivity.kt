@@ -422,23 +422,7 @@ class MainActivity : BaseAppCompatActivity() {
                     }
                 }
 
-                //显示赞助支持的小弹窗
-                if (!isImporting && finishedGame.state >= 100 && showSponsorship.state) {
-                    SimpleAlertDialog(
-                        title = stringResource(R.string.about_sponsor),
-                        text = stringResource(R.string.game_saponsorship_finished_game, finishedGame.state),
-                        dismissText = stringResource(R.string.generic_close),
-                        onDismiss = {
-                            showSponsorship.save(false)
-                        },
-                        onConfirm = {
-                            showSponsorship.save(false)
-                            eventViewModel.sendEvent(
-                                EventViewModel.Event.OpenLink(URL_SUPPORT)
-                            )
-                        }
-                    )
-                }
+                // Sponsorship popup disabled in NS Launcher
 
                 ModpackImportOperation(
                     operation = modpackImportViewModel.importOperation,
@@ -588,7 +572,7 @@ class MainActivity : BaseAppCompatActivity() {
         lifecycleScope.launch(Dispatchers.Main) {
             Toast.makeText(
                 this@MainActivity,
-                "Update checker is disabled in NS Launcher v1.0.0.",
+                "Update checker is disabled in NS Launcher v${com.movtery.zalithlauncher.BuildConfig.VERSION_NAME}.",
                 Toast.LENGTH_SHORT
             ).show()
         }

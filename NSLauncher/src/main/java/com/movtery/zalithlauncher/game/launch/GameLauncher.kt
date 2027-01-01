@@ -365,22 +365,22 @@ class GameLauncher(
         var runtime = versionRuntime.ifEmpty { GameSettings.javaRuntime.getValue() }
 
         if (!RuntimesManager.isRuntimeExists(runtime)) {
-            // Fall back to bundled Java 17/21 since Java 8 is not bundled in NS Launcher
+            // Fall back to bundled Java 8 / 17 / 21
             runtime = RuntimesManager.getExactJreName(17)
                 ?: RuntimesManager.getExactJreName(21)
+                ?: RuntimesManager.getExactJreName(8)
                 ?: Jre.JRE_17.jreName
         } else if (versionRuntime.isNotEmpty()) {
             return runtime
         }
 
         val pickedRuntime = RuntimesManager.forceReload(runtime)
+        val loaderInfo = version.getVersionInfo()?.primaryLoader
+        val targetJavaVersion = when (loaderInfo?.loader) {
+            ModLoader.BABRIC -> 17 //Babric 推荐使用 17
+            else -> gameManifest.javaVersion?.majorVersion ?: 8
+        }
         if (GameSettings.autoPickJavaRuntime.getValue()) {
-            val loaderInfo = version.getVersionInfo()?.primaryLoader
-            //开启了自动选择，根据游戏需求的版本做选择
-            val targetJavaVersion = when (loaderInfo?.loader) {
-                ModLoader.BABRIC -> 17 //Babric 推荐使用 17
-                else -> gameManifest.javaVersion?.majorVersion ?: 8
-            }
             val missingMsg = com.movtery.zalithlauncher.nslauncher.NsRuntimeHelper.resolveMissingRuntimeForLaunch(
                 versionRuntimeOverride = "",
                 manifestJavaMajor = targetJavaVersion,
@@ -393,12 +393,18 @@ class GameLauncher(
                 }
                 throw IllegalStateException(missingMsg)
             }
-            if (pickedRuntime.javaVersion == 0 || pickedRuntime.javaVersion < targetJavaVersion) {
-                val runtime0 = RuntimesManager.getNearestJreName(targetJavaVersion)
-                if (runtime0 != null) {
-                    return runtime0
-                }
-            }
+            return com.movtery.zalithlauncher.nslauncher.NsRuntimeHelper.pickAutoRuntimeName(
+                currentRuntimeName = runtime,
+                currentMajorVersion = pickedRuntime.javaVersion,
+                targetMajorVersion = targetJavaVersion,
+                exactJava8Name = RuntimesManager.getExactJreName(8),
+                nearestTargetName = RuntimesManager.getNearestJreName(targetJavaVersion)
+            )
+        }
+        if (com.movtery.zalithlauncher.nslauncher.NsRuntimeHelper.requiresStrictJava8(targetJavaVersion) &&
+            pickedRuntime.javaVersion != 8
+        ) {
+            RuntimesManager.getExactJreName(8)?.let { return it }
         }
         return runtime
     }

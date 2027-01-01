@@ -35,6 +35,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.dp
 import com.movtery.zalithlauncher.R
+import com.movtery.zalithlauncher.ui.theme.NsPalette
 
 @Composable
 fun DefaultSwitch(
@@ -42,7 +43,19 @@ fun DefaultSwitch(
     onCheckedChange: (Boolean) -> Unit,
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
-    colors: SwitchColors = SwitchDefaults.colors(),
+    colors: SwitchColors = SwitchDefaults.colors(
+        checkedThumbColor = NsPalette.OnAccent,
+        checkedTrackColor = NsPalette.Accent,
+        checkedBorderColor = NsPalette.Accent,
+        uncheckedThumbColor = NsPalette.TextSecondary,
+        uncheckedTrackColor = NsPalette.Card,
+        uncheckedBorderColor = NsPalette.BorderStrong,
+        disabledCheckedThumbColor = NsPalette.OnAccent.copy(alpha = 0.5f),
+        disabledCheckedTrackColor = NsPalette.Accent.copy(alpha = 0.4f),
+        disabledUncheckedThumbColor = NsPalette.TextMuted.copy(alpha = 0.5f),
+        disabledUncheckedTrackColor = NsPalette.Card.copy(alpha = 0.5f),
+        disabledUncheckedBorderColor = NsPalette.Border,
+    ),
     interactionSource: MutableInteractionSource? = null
 ) {
     Switch(

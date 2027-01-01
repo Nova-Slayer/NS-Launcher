@@ -83,4 +83,35 @@ object NsRuntimeHelper {
      * newer runtime that would crash legacy Minecraft (Java 8 is required for MC <= 1.16.5).
      */
     fun requiresStrictJava8(targetMajorVersion: Int): Boolean = targetMajorVersion == 8
+
+    /**
+     * Picks the right runtime major when auto-selecting: enforces exact Java 8 for legacy MC
+     * (never leaving a newer default like Java 17/21 selected), and upgrades when the current
+     * runtime is older than the manifest requirement.
+     */
+    fun pickAutoRuntimeName(
+        currentRuntimeName: String,
+        currentMajorVersion: Int,
+        targetMajorVersion: Int,
+        exactJava8Name: String?,
+        nearestTargetName: String?
+    ): String {
+        if (requiresStrictJava8(targetMajorVersion) && currentMajorVersion != 8) {
+            return exactJava8Name ?: currentRuntimeName
+        }
+        if (currentMajorVersion == 0 || currentMajorVersion < targetMajorVersion) {
+            return nearestTargetName ?: currentRuntimeName
+        }
+        return currentRuntimeName
+    }
+
+    /**
+     * Formats RAM allocation cleanly without noisy floats (e.g., 4096 -> "4 GB", 1000 -> "1000 MB").
+     */
+    fun formatRamMb(mb: Int): String = when {
+        mb % 1024 == 0 -> "${mb / 1024} GB"
+        mb % 256 == 0 -> String.format(java.util.Locale.US, "%.2f", mb / 1024f)
+            .trimEnd('0').trimEnd('.') + " GB"
+        else -> "$mb MB"
+    }
 }

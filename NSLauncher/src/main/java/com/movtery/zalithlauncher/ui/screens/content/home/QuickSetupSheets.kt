@@ -39,6 +39,7 @@ import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -105,6 +106,9 @@ fun PowerProfilePickerSheet(
             Button(
                 onClick = {
                     LauncherSettings.powerProfile.save(selected)
+                    RendererSettings.resolutionRule.save(
+                        com.movtery.zalithlauncher.setting.enums.ResolutionRule.PERCENTAGE
+                    )
                     RendererSettings.resolutionRatio.save(selected.resolutionRatio)
                     RendererSettings.sustainedPerformance.save(selected.sustainedPerformance)
                     RendererSettings.requestMaxRefreshRate.save(selected.requestMaxRefreshRate)
@@ -333,8 +337,13 @@ fun JavaRuntimePickerSheet(
         value = withContext(Dispatchers.IO) { RuntimesManager.getRuntimes() }
     }
     var useGlobal by remember(version) { mutableStateOf(config.javaRuntime.isBlank()) }
-    var selectedName by remember(version, runtimes) {
-        mutableStateOf<String?>(config.javaRuntime.ifBlank { runtimes.firstOrNull()?.name })
+    var selectedName by remember(version) {
+        mutableStateOf<String?>(config.javaRuntime.ifBlank { null })
+    }
+    LaunchedEffect(runtimes) {
+        if (selectedName.isNullOrBlank()) {
+            selectedName = config.javaRuntime.ifBlank { runtimes.firstOrNull()?.name }
+        }
     }
 
     ModalBottomSheet(

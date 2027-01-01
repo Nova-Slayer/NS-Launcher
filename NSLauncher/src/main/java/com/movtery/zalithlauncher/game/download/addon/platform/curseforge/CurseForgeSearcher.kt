@@ -167,6 +167,7 @@ class CurseForgeSearcher(
         file: File,
         sha1: String
     ): CurseForgeFile? {
+        ensureOfficialApiKey()
         val hash = MurmurHash2Incremental.computeHash(file, byteToSkip = listOf(0x9, 0xa, 0xd, 0x20))
         return httpPostJson<CurseForgeFingerprintsMatches>(
             url = "$api/fingerprints",
@@ -185,6 +186,7 @@ class CurseForgeSearcher(
         fingerprints: List<Long>
     ): Map<Long, CurseForgeFile> {
         if (fingerprints.isEmpty()) return emptyMap()
+        ensureOfficialApiKey()
         val matches = httpPostJson<CurseForgeFingerprintsMatches>(
             url = "$api/fingerprints",
             body = CurseForgeFingerprintsRequest(fingerprints = fingerprints)

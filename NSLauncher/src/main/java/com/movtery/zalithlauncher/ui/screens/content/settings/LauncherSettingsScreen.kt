@@ -170,7 +170,7 @@ fun LauncherSettingsScreen(
                         modifier = Modifier.fillMaxWidth(),
                         position = CardPosition.Middle,
                         title = "Language",
-                        summary = "English (locked in NS Launcher v1.0.0)",
+                        summary = "English (locked in NS Launcher v${com.movtery.zalithlauncher.BuildConfig.VERSION_NAME})",
                         onClick = {}
                     )
 
