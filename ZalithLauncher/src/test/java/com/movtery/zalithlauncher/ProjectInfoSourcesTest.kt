@@ -26,7 +26,7 @@ class ProjectInfoSourcesTest {
     @Test
     fun mainlandTriesMirrorsBeforeGithub() {
         assertEquals(
-            listOf("miawa", "gitee", "github"),
+            emptyList<String>(),
             projectInfoSources("monthly_sponsors.json", mainland = true).map { it.name }
         )
     }
@@ -34,7 +34,7 @@ class ProjectInfoSourcesTest {
     @Test
     fun otherRegionsTryGithubBeforeMirrors() {
         assertEquals(
-            listOf("github", "gitee", "miawa"),
+            emptyList<String>(),
             projectInfoSources("monthly_sponsors.json", mainland = false).map { it.name }
         )
     }

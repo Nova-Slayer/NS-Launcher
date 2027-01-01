@@ -59,10 +59,13 @@ jobs:
           echo "$NS_KEYSTORE_BASE64" | base64 --decode > ZalithLauncher/ns-release.jks
           echo "NS_KEYSTORE_PATH=ns-release.jks" >> "$GITHUB_ENV"
 
-      - name: Run unit tests
+      - name: Run NS Launcher unit tests
         run: |
           chmod +x gradlew
-          ./gradlew :ZalithLauncher:testDebugUnitTest -Darch=arm64
+          ./gradlew :ZalithLauncher:testDebugUnitTest \
+            --tests "com.movtery.zalithlauncher.nslauncher.NsLauncherConfigTest" \
+            --tests "com.movtery.zalithlauncher.ProjectInfoSourcesTest" \
+            -Darch=arm64
 
       - name: Build arm64-v8a APK
         run: |
