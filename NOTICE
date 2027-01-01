@@ -1,0 +1,32 @@
+NS Launcher
+Copyright (C) 2027 Nova-Slayer
+
+NS Launcher is an unofficial modified derivative of:
+
+1. Zalith Launcher 2 (https://github.com/ZalithLauncher/ZalithLauncher2)
+   Copyright (C) 2025-2026 MovTery <movtery228@qq.com> and contributors
+   Upstream base snapshot commit: cc8a0168b7da31cfef0433baec64cd99388f274f
+   License: GNU General Public License v3.0 (GPL-3.0)
+
+2. PojavLauncher (https://github.com/PojavLauncherTeam/PojavLauncher)
+   Copyright (C) PojavLauncherTeam and contributors
+   License: GNU General Public License v3.0 (GPL-3.0)
+
+This program is free software: you can redistribute it and/or modify it under
+the terms of the GNU General Public License as published by the Free Software
+Foundation, either version 3 of the License, or (at your option) any later
+version. See LICENSE for the full GPL-3.0 text.
+
+Key modifications in NS Launcher v1.0.0:
+- Rebranded as NS Launcher (package ID: com.nslauncher.app, isolated storage).
+- Locked OLED dark Minimal Gaming Hub UI (sensorLandscape, 4-tab slim bottom
+  navigation bar, 2-column Play Hub, More hub, quick-setup override sheets).
+- arm64-v8a target only; bundled Java 17 and Java 21 offline (excluded Java 8,
+  Java 25, and non-arm64 runtime binaries/jniLibs).
+- English-only Android resource packaging; disabled upstream update checker,
+  legal docs fetch, PetLib overlay, festival themes, custom wallpapers, and
+  Guide tour popups.
+
+NS Launcher is NOT affiliated with, endorsed by, or maintained by the
+ZalithLauncher or PojavLauncher teams. Do not report NS Launcher issues or
+submit NS Launcher pull requests to upstream repositories.
