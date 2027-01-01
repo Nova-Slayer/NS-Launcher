@@ -36,6 +36,10 @@ sealed interface NormalNavKey : TitledNavKey {
 
     /** 启动器主页屏幕 */
     @Serializable data object LauncherMain : NormalNavKey
+    /** NS Launcher More hub screen */
+    @Serializable data object MoreHub : NormalNavKey {
+        @Contextual override val title: AndroidStringText = androidText(R.string.generic_main_menu)
+    }
     /** 账号管理嵌套子屏幕 */
     @Serializable
     sealed interface AccountManager : NormalNavKey {

@@ -1,6 +1,7 @@
 /*
  * Zalith Launcher 2
  * Copyright (C) 2025-2026 MovTery <movtery228@qq.com> and contributors
+ * Modifications Copyright (C) 2027 Nova-Slayer (NS Launcher)
  *
  * This program is free software: you can redistribute it and/or modify
  * it under the terms of the GNU General Public License as published by
@@ -19,14 +20,12 @@
 package com.movtery.zalithlauncher.ui.screens.main
 
 import androidx.activity.compose.LocalOnBackPressedDispatcherOwner
+import androidx.annotation.DrawableRes
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.Crossfade
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
-import androidx.compose.animation.slideInHorizontally
-import androidx.compose.animation.slideInVertically
-import androidx.compose.animation.slideOutHorizontally
-import androidx.compose.animation.slideOutVertically
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -38,21 +37,23 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.material3.CardDefaults
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
-import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -63,17 +64,13 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
-import androidx.compose.ui.graphics.painter.Painter
-import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.constraintlayout.compose.ConstraintLayout
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation3.runtime.entryProvider
-import com.movtery.zalithlauncher.BuildKeys
 import com.movtery.zalithlauncher.R
 import com.movtery.zalithlauncher.coroutine.RegisteredTaskFlow
 import com.movtery.zalithlauncher.coroutine.TaskStage
@@ -81,25 +78,23 @@ import com.movtery.zalithlauncher.coroutine.TaskSystem
 import com.movtery.zalithlauncher.game.version.installed.Version
 import com.movtery.zalithlauncher.game.version.installed.VersionsManager
 import com.movtery.zalithlauncher.path.PathManager
-import com.movtery.zalithlauncher.setting.LauncherSettings
 import com.movtery.zalithlauncher.ui.AndroidStringText
 import com.movtery.zalithlauncher.ui.androidText
-import com.movtery.zalithlauncher.ui.components.BackgroundCard
-import com.movtery.zalithlauncher.ui.components.CardTitleLayout
-import com.movtery.zalithlauncher.ui.components.TextRailItem
-import com.movtery.zalithlauncher.ui.guide.sendStartGuideOnce
 import com.movtery.zalithlauncher.ui.screens.BackStackNavKey
 import com.movtery.zalithlauncher.ui.screens.NavStateHost
 import com.movtery.zalithlauncher.ui.screens.NestedNavDisplay
 import com.movtery.zalithlauncher.ui.screens.NestedNavKey
 import com.movtery.zalithlauncher.ui.screens.NormalNavKey
 import com.movtery.zalithlauncher.ui.screens.TitledNavKey
+import com.movtery.zalithlauncher.ui.screens.clearWith
 import com.movtery.zalithlauncher.ui.screens.content.AccountManageScreen
 import com.movtery.zalithlauncher.ui.screens.content.DownloadScreen
 import com.movtery.zalithlauncher.ui.screens.content.FileSelectorScreen
+import com.movtery.zalithlauncher.ui.screens.content.FirstLoginMenu
 import com.movtery.zalithlauncher.ui.screens.content.LauncherScreen
 import com.movtery.zalithlauncher.ui.screens.content.LicenseScreen
 import com.movtery.zalithlauncher.ui.screens.content.LogViewScreen
+import com.movtery.zalithlauncher.ui.screens.content.MoreHubScreen
 import com.movtery.zalithlauncher.ui.screens.content.MultiplayerScreen
 import com.movtery.zalithlauncher.ui.screens.content.SettingsScreen
 import com.movtery.zalithlauncher.ui.screens.content.VersionExportScreen
@@ -111,23 +106,28 @@ import com.movtery.zalithlauncher.ui.screens.content.navigateToDownload
 import com.movtery.zalithlauncher.ui.screens.navigateTo
 import com.movtery.zalithlauncher.ui.screens.onBack
 import com.movtery.zalithlauncher.ui.screens.rememberTransitionSpec
-import com.movtery.zalithlauncher.ui.theme.backgroundColor
+import com.movtery.zalithlauncher.ui.theme.NsPalette
 import com.movtery.zalithlauncher.ui.theme.cardColor
-import com.movtery.zalithlauncher.ui.theme.festivals.FestivalTitleText
-import com.movtery.zalithlauncher.ui.theme.onBackgroundColor
 import com.movtery.zalithlauncher.ui.theme.onCardColor
-import com.movtery.zalithlauncher.utils.animation.getAnimateTween
-import com.movtery.zalithlauncher.utils.festival.LocalFestivals
 import com.movtery.zalithlauncher.utils.file.formatFileSize
 import com.movtery.zalithlauncher.viewmodel.ErrorViewModel
 import com.movtery.zalithlauncher.viewmodel.EventViewModel
-import com.movtery.zalithlauncher.viewmodel.LocalBackgroundViewModel
 import com.movtery.zalithlauncher.viewmodel.ModifyVersionViewModel
 import com.movtery.zalithlauncher.viewmodel.ModpackImportViewModel
 import com.movtery.zalithlauncher.viewmodel.ScreenBackStackViewModel
 import com.movtery.zalithlauncher.viewmodel.sendKeepScreen
 import com.movtery.zalithlauncher.viewmodel.sendToast
 import kotlinx.coroutines.flow.combine
+
+private enum class NsRootTab(
+    val label: String,
+    @param:DrawableRes val icon: Int,
+) {
+    PLAY("Play", R.drawable.ic_play_arrow_filled),
+    INSTANCES("Instances", R.drawable.ic_dashboard_outlined),
+    DOWNLOAD("Download", R.drawable.ic_download_2_outlined),
+    MORE("More", R.drawable.ic_settings_filled),
+}
 
 @Composable
 fun MainScreen(
@@ -137,87 +137,55 @@ fun MainScreen(
     modifyVersionViewModel: ModifyVersionViewModel,
     submitError: (ErrorViewModel.ThrowableMessage) -> Unit
 ) {
-    //监控当前是否有任务或任务流正在进行
-    var taskRunning by remember { mutableStateOf(true) }
+    val tasks by TaskSystem.tasksFlow.collectAsStateWithLifecycle()
+    val taskFlows by TaskSystem.taskFlowsFlow.collectAsStateWithLifecycle()
+    val hasActiveTasks = tasks.isNotEmpty() || taskFlows.isNotEmpty()
+    var showTaskSheet by remember { mutableStateOf(false) }
+
     LaunchedEffect(Unit) {
-        combine(TaskSystem.tasksFlow, TaskSystem.taskFlowsFlow) { tasks, flows ->
-            tasks.isEmpty() && flows.isEmpty()
-        }.collect { noTasks ->
-            eventViewModel.sendKeepScreen(!noTasks)
-            taskRunning = noTasks
+        combine(TaskSystem.tasksFlow, TaskSystem.taskFlowsFlow) { t, f ->
+            t.isNotEmpty() || f.isNotEmpty()
+        }.collect { running ->
+            eventViewModel.sendKeepScreen(running)
+            if (!running) showTaskSheet = false
         }
     }
 
-    val isTaskMenuExpanded = LauncherSettings.launcherTaskMenuExpanded.state
-
-    fun changeTasksExpandedState() {
-        LauncherSettings.launcherTaskMenuExpanded.save(!isTaskMenuExpanded)
-    }
-
-    /** 回到主页面通用函数 */
     val toMainScreen: () -> Unit = {
         screenBackStackModel.mainScreen.clearWith(NormalNavKey.LauncherMain)
     }
 
     val mainScreenKey = screenBackStackModel.mainScreen.currentKey
-    val inLauncherScreen = mainScreenKey == null || mainScreenKey is NormalNavKey.LauncherMain
-
-    val isBackgroundValid = LocalBackgroundViewModel.current?.isValid == true
-    val launcherBackgroundOpacity = LauncherSettings.launcherBackgroundOpacity.state.toFloat() / 100f
-
-    val backgroundColor = if (isBackgroundValid) {
-        backgroundColor().copy(alpha = launcherBackgroundOpacity)
-    } else backgroundColor()
+    val currentTab = when (mainScreenKey) {
+        null, is NormalNavKey.LauncherMain -> NsRootTab.PLAY
+        is NormalNavKey.VersionsManager -> NsRootTab.INSTANCES
+        is NestedNavKey.Download -> NsRootTab.DOWNLOAD
+        is NormalNavKey.MoreHub -> NsRootTab.MORE
+        else -> null
+    }
+    val hideBottomBar = mainScreenKey is NormalNavKey.FileSelector ||
+        mainScreenKey is NormalNavKey.LogView ||
+        mainScreenKey is NormalNavKey.WebScreen ||
+        mainScreenKey is NormalNavKey.License
+    val showCompactHeader = currentTab == null && !hideBottomBar
 
     Surface(
         modifier = Modifier.fillMaxSize(),
-        color = backgroundColor,
-        contentColor = onBackgroundColor()
+        color = NsPalette.Canvas,
+        contentColor = NsPalette.TextPrimary
     ) {
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-        ) {
-            TopBar(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(40.dp),
-                mainScreenKey = mainScreenKey,
-                inLauncherScreen = inLauncherScreen,
-                taskRunning = taskRunning,
-                isTasksExpanded = isTaskMenuExpanded,
-                contentColor = onBackgroundColor(),
-                onScreenBack = {
-                    screenBackStackModel.mainScreen.backStack.removeFirstOrNull()
-                },
-                toMainScreen = toMainScreen,
-                toSettingsScreen = {
-                    screenBackStackModel.mainScreen.removeAndNavigateTo(
-                        removes = screenBackStackModel.clearBeforeNavKeys,
-                        screenKey = screenBackStackModel.settingsScreen
-                    )
-                },
-                toDownloadScreen = {
-                    screenBackStackModel.navigateToDownload()
-                },
-                toMultiplayerScreen = {
-                    screenBackStackModel.mainScreen.removeAndNavigateTo(
-                        removes = screenBackStackModel.clearBeforeNavKeys,
-                        screenKey = NormalNavKey.Multiplayer
-                    )
-                },
-                openFileManager = {
-                    eventViewModel.sendEvent(
-                        EventViewModel.Event.OpenFileManager(
-                            rootPath = PathManager.DIR_FILES_EXTERNAL.absolutePath
-                        )
-                    )
-                },
-                changeExpandedState = {
-                    changeTasksExpandedState()
-                },
-            )
+        Column(modifier = Modifier.fillMaxSize()) {
+            // Compact sub-screen header only on pushed detail screens
+            if (showCompactHeader) {
+                SubScreenHeader(
+                    mainScreenKey = mainScreenKey,
+                    onBackClick = {
+                        onBack(screenBackStackModel.mainScreen.backStack)
+                    }
+                )
+            }
 
+            // Main content area + floating bottom task pill
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -235,15 +203,82 @@ fun MainScreen(
                     )
                 }
 
-                TaskMenu(
-                    isExpanded = isTaskMenuExpanded,
+                AnimatedVisibility(
+                    visible = hasActiveTasks,
+                    enter = fadeIn(),
+                    exit = fadeOut(),
                     modifier = Modifier
-                        .fillMaxHeight()
-                        .fillMaxWidth(0.3f)
-                        .align(Alignment.CenterStart)
-                        .padding(all = 6.dp)
+                        .align(Alignment.BottomCenter)
+                        .padding(bottom = 10.dp)
                 ) {
-                    changeTasksExpandedState()
+                    FloatingTaskPill(
+                        count = tasks.size + taskFlows.size,
+                        onClick = { showTaskSheet = true }
+                    )
+                }
+            }
+
+            // Slim 52dp OLED bottom navigation bar
+            if (!hideBottomBar) {
+                NsBottomNavBar(
+                    currentTab = currentTab,
+                    onSelectTab = { tab ->
+                        when (tab) {
+                            NsRootTab.PLAY -> screenBackStackModel.mainScreen.clearWith(NormalNavKey.LauncherMain)
+                            NsRootTab.INSTANCES -> screenBackStackModel.mainScreen.clearWith(NormalNavKey.VersionsManager)
+                            NsRootTab.DOWNLOAD -> screenBackStackModel.navigateToDownload()
+                            NsRootTab.MORE -> screenBackStackModel.mainScreen.clearWith(NormalNavKey.MoreHub)
+                        }
+                    }
+                )
+            }
+        }
+    }
+
+    if (showTaskSheet) {
+        val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+        ModalBottomSheet(
+            onDismissRequest = { showTaskSheet = false },
+            sheetState = sheetState,
+            containerColor = NsPalette.Card,
+            contentColor = NsPalette.TextPrimary
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp, vertical = 8.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Text(
+                    text = stringResource(R.string.main_task_menu),
+                    style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
+                    color = NsPalette.TextPrimary
+                )
+                LazyColumn(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(max = 260.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                    contentPadding = PaddingValues(bottom = 12.dp)
+                ) {
+                    items(tasks, key = { it.id }) { task ->
+                        val taskProgress by task.progress.collectAsStateWithLifecycle()
+                        val taskMessage by task.message.collectAsStateWithLifecycle()
+                        val rateBytesPerSec by task.rateBytesPerSec.collectAsStateWithLifecycle()
+                        TaskItem(
+                            taskProgress = taskProgress,
+                            taskMessage = taskMessage,
+                            rateBytesPerSec = rateBytesPerSec,
+                            modifier = Modifier.fillMaxWidth(),
+                            onCancelClick = { TaskSystem.cancelTask(task.id) }
+                        )
+                    }
+                    items(taskFlows, key = { "task_flow_" + it.id }) { registeredFlow ->
+                        TaskFlowItem(
+                            modifier = Modifier.fillMaxWidth(),
+                            registeredFlow = registeredFlow
+                        )
+                    }
                 }
             }
         }
@@ -251,240 +286,146 @@ fun MainScreen(
 }
 
 @Composable
-private fun <E: TitledNavKey> TopBar(
-    mainScreenKey: E?,
-    inLauncherScreen: Boolean,
-    taskRunning: Boolean,
-    isTasksExpanded: Boolean,
-    modifier: Modifier = Modifier,
-    contentColor: Color,
-    onScreenBack: () -> Unit,
-    toMainScreen: () -> Unit,
-    toSettingsScreen: () -> Unit,
-    toDownloadScreen: () -> Unit,
-    toMultiplayerScreen: () -> Unit,
-    openFileManager: () -> Unit,
-    changeExpandedState: () -> Unit,
+private fun SubScreenHeader(
+    mainScreenKey: TitledNavKey?,
+    onBackClick: () -> Unit
 ) {
-    val festivals = LocalFestivals.current
+    val backDispatcher = LocalOnBackPressedDispatcherOwner.current?.onBackPressedDispatcher
+    val parentRes = mainScreenKey?.title
+    val childRes = (mainScreenKey as? BackStackNavKey<*>)?.currentKey?.title
 
-    val inMultiplayerScreen = mainScreenKey is NormalNavKey.Multiplayer
-    val inDownloadScreen = mainScreenKey is NestedNavKey.Download
-    val inSettingsScreen = mainScreenKey is NestedNavKey.Settings
-
-    CompositionLocalProvider(
-        LocalContentColor provides contentColor
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .background(NsPalette.NavBar)
     ) {
-        ConstraintLayout(modifier = modifier) {
-            val (backCenter, title, endButtons) = createRefs()
-
-            val backDispatcher = LocalOnBackPressedDispatcherOwner.current?.onBackPressedDispatcher
-
-            Row(
-                modifier = Modifier
-                    .constrainAs(backCenter) {
-                        start.linkTo(parent.start)
-                        top.linkTo(parent.top)
-                        bottom.linkTo(parent.bottom)
-                    }
-                    .fillMaxHeight()
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(40.dp)
+                .padding(horizontal = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(6.dp)
+        ) {
+            IconButton(
+                onClick = { backDispatcher?.onBackPressed() ?: onBackClick() },
+                modifier = Modifier.size(34.dp)
             ) {
-                AnimatedVisibility(
-                    visible = !inLauncherScreen
-                ) {
-                    Row(modifier = Modifier.fillMaxHeight()) {
-                        Spacer(Modifier.width(12.dp))
-
-                        IconButton(
-                            modifier = Modifier.fillMaxHeight(),
-                            onClick = {
-                                if (!inLauncherScreen) {
-                                    //不在主屏幕时才允许返回
-                                    backDispatcher?.onBackPressed() ?: run {
-                                        onScreenBack()
-                                    }
-                                }
-                            }
-                        ) {
-                            Icon(
-                                modifier = Modifier.size(24.dp),
-                                painter = painterResource(R.drawable.ic_arrow_back),
-                                contentDescription = stringResource(R.string.generic_back)
-                            )
-                        }
-
-                        IconButton(
-                            modifier = Modifier.fillMaxHeight(),
-                            onClick = {
-                                if (!inLauncherScreen) {
-                                    //不在主屏幕时才允许回到主页面
-                                    toMainScreen()
-                                }
-                            }
-                        ) {
-                            Icon(
-                                painter = painterResource(R.drawable.ic_home_filled),
-                                contentDescription = stringResource(R.string.generic_main_menu)
-                            )
-                        }
-                    }
-                }
+                Icon(
+                    painter = painterResource(R.drawable.ic_arrow_back),
+                    contentDescription = stringResource(R.string.generic_back),
+                    tint = NsPalette.TextPrimary,
+                    modifier = Modifier.size(20.dp)
+                )
             }
-            val parentRes = mainScreenKey?.title
-            val childRes = (mainScreenKey as? BackStackNavKey<*>)?.currentKey?.title
-
-            Crossfade(
-                modifier = Modifier.constrainAs(title) {
-                    centerVerticallyTo(parent)
-                    start.linkTo(backCenter.end, margin = 16.dp)
-                },
-                targetState = parentRes to childRes
-            ) { (parent, child) ->
-                val style = MaterialTheme.typography.titleMedium
-                val softWarp = false
-                val maxLines = 1
-
-                if (parent == null) {
-                    if (festivals.isEmpty()) {
-                        Text(
-                            text = BuildKeys.LAUNCHER_IDENTIFIER,
-                            style = style,
-                            softWrap = softWarp,
-                            maxLines = maxLines
-                        )
-                    } else {
-                        FestivalTitleText(
-                            festivals = festivals,
-                            style = style,
-                            maxLines = maxLines
-                        )
-                    }
+            if (parentRes != null) {
+                val titleText = if (childRes != null) {
+                    androidText(parentRes, androidText(" · "), childRes)
                 } else {
-                    val titleText = if (child != null) {
-                        androidText(parent, androidText(" - "), child)
-                    } else {
-                        parent
-                    }
-
-                    AndroidStringText(
-                        text = titleText,
-                        style = style,
-                        softWrap = softWarp,
-                        maxLines = maxLines
-                    )
+                    parentRes
                 }
+                AndroidStringText(
+                    text = titleText,
+                    style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
+                    softWrap = false,
+                    maxLines = 1
+                )
             }
+        }
+        HorizontalDivider(thickness = 1.dp, color = NsPalette.Border)
+    }
+}
 
-            Row(
-                modifier = Modifier
-                    .constrainAs(endButtons) {
-                        top.linkTo(parent.top)
-                        bottom.linkTo(parent.bottom)
-                        end.linkTo(parent.end, margin = 12.dp)
-                    },
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                AnimatedVisibility(
-                    visible = !(isTasksExpanded || taskRunning),
-                    enter = slideInVertically(
-                        initialOffsetY = { -50 }
-                    ) + fadeIn(),
-                    exit = slideOutVertically(
-                        targetOffsetY = { -50 }
-                    ) + fadeOut()
+@Composable
+private fun NsBottomNavBar(
+    currentTab: NsRootTab?,
+    onSelectTab: (NsRootTab) -> Unit
+) {
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .background(NsPalette.NavBar)
+    ) {
+        HorizontalDivider(thickness = 1.dp, color = NsPalette.Border)
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(52.dp)
+                .padding(horizontal = 12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceEvenly
+        ) {
+            NsRootTab.entries.forEach { tab ->
+                val selected = currentTab == tab
+                val contentColor = if (selected) NsPalette.Cyan else NsPalette.TextSecondary
+                Surface(
+                    shape = RoundedCornerShape(12.dp),
+                    color = if (selected) NsPalette.CyanContainer else Color.Transparent,
+                    modifier = Modifier
+                        .weight(1f)
+                        .fillMaxHeight(0.78f)
+                        .padding(horizontal = 4.dp)
+                        .clip(RoundedCornerShape(12.dp))
+                        .clickable { onSelectTab(tab) }
                 ) {
                     Row(
-                        modifier = Modifier
-                            .clip(shape = MaterialTheme.shapes.large)
-                            .clickable { changeExpandedState() }
-                            .padding(all = 8.dp)
-                            .width(120.dp),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        verticalAlignment = Alignment.CenterVertically
+                        modifier = Modifier.fillMaxSize(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.Center
                     ) {
-                        LinearProgressIndicator(modifier = Modifier.weight(1f))
                         Icon(
-                            modifier = Modifier.size(22.dp),
-                            painter = painterResource(R.drawable.ic_assignment_filled),
-                            contentDescription = stringResource(R.string.main_task_menu)
+                            painter = painterResource(tab.icon),
+                            contentDescription = tab.label,
+                            tint = contentColor,
+                            modifier = Modifier.size(18.dp)
+                        )
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text(
+                            text = tab.label,
+                            style = MaterialTheme.typography.labelMedium.copy(
+                                fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium
+                            ),
+                            color = contentColor,
+                            maxLines = 1
                         )
                     }
                 }
-
-                IconButton(
-                    onClick = openFileManager
-                ) {
-                    Icon(
-                        painter = painterResource(R.drawable.ic_folder_filled),
-                        contentDescription = null
-                    )
-                }
-
-                TopBarRailItem(
-                    selected = inMultiplayerScreen,
-                    painter = painterResource(R.drawable.ic_group_filled),
-                    text = stringResource(R.string.terracotta),
-                    onClick = {
-                        if (!inMultiplayerScreen) toMultiplayerScreen()
-                    },
-                )
-
-                TopBarRailItem(
-                    selected = inDownloadScreen,
-                    painter = painterResource(R.drawable.ic_download_2_filled),
-                    text = stringResource(R.string.generic_download),
-                    onClick = {
-                        if (!inDownloadScreen) toDownloadScreen()
-                    },
-                )
-
-                TopBarRailItem(
-                    selected = inSettingsScreen,
-                    painter = painterResource(R.drawable.ic_settings_filled),
-                    text = stringResource(R.string.generic_setting),
-                    onClick = {
-                        if (!inSettingsScreen) toSettingsScreen()
-                    },
-                )
             }
         }
     }
 }
 
 @Composable
-private fun TopBarRailItem(
-    selected: Boolean,
-    painter: Painter,
-    text: String,
-    modifier: Modifier = Modifier,
-    onClick: () -> Unit = {},
-    textStyle: TextStyle = MaterialTheme.typography.labelMedium
+private fun FloatingTaskPill(
+    count: Int,
+    onClick: () -> Unit
 ) {
-    TextRailItem(
-        modifier = modifier,
-        onClick = onClick,
-        text = {
-            AnimatedVisibility(visible = selected) {
-                Row {
-                    Spacer(modifier = Modifier.width(6.dp))
-                    Text(
-                        text = text,
-                        style = textStyle
-                    )
-                }
-            }
-        },
-        icon = {
-            Icon(
-                painter = painter,
-                contentDescription = text
+    Surface(
+        shape = RoundedCornerShape(999.dp),
+        color = NsPalette.Pill,
+        border = BorderStroke(1.dp, NsPalette.Cyan.copy(alpha = 0.6f)),
+        modifier = Modifier.clickable(onClick = onClick)
+    ) {
+        Row(
+            modifier = Modifier.padding(horizontal = 14.dp, vertical = 7.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            LinearProgressIndicator(
+                modifier = Modifier
+                    .width(48.dp)
+                    .height(4.dp)
+                    .clip(RoundedCornerShape(2.dp)),
+                color = NsPalette.Cyan,
+                trackColor = NsPalette.BorderStrong
             )
-        },
-        selected = selected,
-        selectedPadding = PaddingValues(horizontal = 16.dp, vertical = 4.dp),
-        unSelectedPadding = PaddingValues(all = 8.dp),
-    )
+            Text(
+                text = if (count == 1) "1 task running" else "$count tasks running",
+                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
+                color = NsPalette.TextPrimary
+            )
+        }
+    }
 }
 
 @Composable
@@ -497,6 +438,7 @@ private fun NavigationUI(
     modifyVersionViewModel: ModifyVersionViewModel,
     submitError: (ErrorViewModel.ThrowableMessage) -> Unit
 ) {
+    val context = LocalContext.current
     val backStack = screenBackStackModel.mainScreen.backStack
     val currentKey = backStack.lastOrNull()
 
@@ -505,14 +447,12 @@ private fun NavigationUI(
     }
 
     if (backStack.isNotEmpty()) {
-        /** 导航至版本详细信息屏幕 */
         val navigateToVersions: (Version) -> Unit = { version ->
             screenBackStackModel.mainScreen.navigateTo(
                 screenKey = NestedNavKey.VersionSettings(version),
                 useClassEquality = true
             )
         }
-        /** 导航至整合包导出屏幕 */
         val navigateToExport: (Version) -> Unit = { version ->
             screenBackStackModel.mainScreen.removeAndNavigateTo(
                 remove = NestedNavKey.VersionSettings::class,
@@ -520,14 +460,19 @@ private fun NavigationUI(
                 useClassEquality = true
             )
         }
+        val openSettingsAt: (NormalNavKey.Settings) -> Unit = { target ->
+            screenBackStackModel.settingsScreen.backStack.clearWith(target)
+            screenBackStackModel.mainScreen.removeAndNavigateTo(
+                removes = screenBackStackModel.clearBeforeNavKeys,
+                screenKey = screenBackStackModel.settingsScreen
+            )
+        }
 
         NestedNavDisplay(
             ownerKey = screenBackStackModel.mainScreen,
             backStack = backStack,
             modifier = modifier,
-            onBack = {
-                onBack(backStack)
-            },
+            onBack = { onBack(backStack) },
             transitionSpec = rememberTransitionSpec(),
             popTransitionSpec = rememberTransitionSpec(),
             entryProvider = entryProvider {
@@ -536,36 +481,61 @@ private fun NavigationUI(
                         backStackViewModel = screenBackStackModel,
                         navigateToVersions = navigateToVersions,
                         onLaunchGame = { version ->
-                            eventViewModel.sendEvent(
-                                EventViewModel.Event.Launch.Game(version)
-                            )
+                            eventViewModel.sendEvent(EventViewModel.Event.Launch.Game(version))
                         },
                         onQuickPlayServer = { version, address ->
                             val target = (version ?: VersionsManager.currentVersion.value)?.takeIf { it.isValid() }
                             if (target != null) {
-                                eventViewModel.sendEvent(
-                                    EventViewModel.Event.Launch.PlayServer(target, address)
-                                )
+                                eventViewModel.sendEvent(EventViewModel.Event.Launch.PlayServer(target, address))
                             } else {
                                 eventViewModel.sendToast(androidText(R.string.game_launch_no_version))
                                 screenBackStackModel.mainScreen.navigateTo(NormalNavKey.VersionsManager)
                             }
                         },
-                        onOpenLink = {
-                            eventViewModel.sendEvent(EventViewModel.Event.OpenLink(it))
+                        onOpenLink = { eventViewModel.sendEvent(EventViewModel.Event.OpenLink(it)) },
+                        startGuideOnce = { },
+                        onExportVersion = navigateToExport,
+                        onOpenFileManager = { path ->
+                            eventViewModel.sendEvent(EventViewModel.Event.OpenFileManager(rootPath = path))
                         },
-                        startGuideOnce = { keys ->
-                            eventViewModel.sendStartGuideOnce(keys)
-                        }
+                        onOpenJavaManager = { openSettingsAt(NormalNavKey.Settings.JavaManager) }
+                    )
+                }
+                entry<NormalNavKey.MoreHub> {
+                    MoreHubScreen(
+                        onOpenAccounts = {
+                            screenBackStackModel.mainScreen.navigateTo(
+                                screenKey = NestedNavKey.AccountManager(FirstLoginMenu.NONE),
+                                useClassEquality = true
+                            )
+                        },
+                        onOpenSettings = { openSettingsAt(NormalNavKey.Settings.Renderer) },
+                        onOpenFileManager = {
+                            eventViewModel.sendEvent(
+                                EventViewModel.Event.OpenFileManager(
+                                    rootPath = PathManager.DIR_FILES_EXTERNAL.absolutePath
+                                )
+                            )
+                        },
+                        onOpenMultiplayer = {
+                            screenBackStackModel.mainScreen.navigateTo(NormalNavKey.Multiplayer)
+                        },
+                        onOpenControlsEditor = { openSettingsAt(NormalNavKey.Settings.ControlManager) },
+                        onOpenLogs = {
+                            eventViewModel.sendEvent(
+                                EventViewModel.Event.OpenFileManager(
+                                    rootPath = PathManager.getLauncherLogsDir(context).absolutePath
+                                )
+                            )
+                        },
+                        onOpenAbout = { openSettingsAt(NormalNavKey.Settings.AboutInfo) }
                     )
                 }
                 entry<NestedNavKey.Settings> { key ->
                     SettingsScreen(
                         key = key,
                         backStackViewModel = screenBackStackModel,
-                        openLicenseScreen = { raw ->
-                            backStack.navigateTo(NormalNavKey.License(raw))
-                        },
+                        openLicenseScreen = { raw -> backStack.navigateTo(NormalNavKey.License(raw)) },
                         eventViewModel = eventViewModel,
                         submitError = submitError
                     )
@@ -581,9 +551,7 @@ private fun NavigationUI(
                         key = key,
                         backStackViewModel = screenBackStackModel,
                         backToMainScreen = toMainScreen,
-                        openLink = { url ->
-                            eventViewModel.sendEvent(EventViewModel.Event.OpenLink(url))
-                        },
+                        openLink = { url -> eventViewModel.sendEvent(EventViewModel.Event.OpenLink(url)) },
                         eventViewModel = eventViewModel,
                         submitError = submitError
                     )
@@ -618,9 +586,7 @@ private fun NavigationUI(
                         modifyViewModel = modifyVersionViewModel,
                         backScreenViewModel = screenBackStackModel,
                         backToMainScreen = toMainScreen,
-                        onExportModpack = {
-                            navigateToExport(key.version)
-                        },
+                        onExportModpack = { navigateToExport(key.version) },
                         eventViewModel = eventViewModel,
                         submitError = submitError
                     )
@@ -671,107 +637,6 @@ private fun NavigationUI(
 }
 
 @Composable
-private fun TaskMenu(
-    isExpanded: Boolean,
-    modifier: Modifier = Modifier,
-    changeExpandedState: () -> Unit = {}
-) {
-    val tasks by TaskSystem.tasksFlow.collectAsStateWithLifecycle()
-    val taskFlows by TaskSystem.taskFlowsFlow.collectAsStateWithLifecycle()
-    val show = isExpanded && (tasks.isNotEmpty() || taskFlows.isNotEmpty())
-
-    val isRtl = LocalLayoutDirection.current == LayoutDirection.Rtl
-    AnimatedVisibility(
-        modifier = modifier,
-        enter = slideInHorizontally(
-            initialOffsetX = { if (isRtl) it else -it },
-            animationSpec = getAnimateTween()
-        ) + fadeIn(),
-        exit = slideOutHorizontally(
-            targetOffsetX = { if (isRtl) it else -it },
-            animationSpec = getAnimateTween()
-        ) + fadeOut(),
-        visible = show
-    ) {
-        BackgroundCard(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(all = 6.dp),
-            influencedByBackground = false,
-            shape = MaterialTheme.shapes.extraLarge,
-            colors = CardDefaults.cardColors(
-                containerColor = backgroundColor(),
-                contentColor = onBackgroundColor()
-            ),
-            elevation = CardDefaults.elevatedCardElevation(defaultElevation = 6.dp)
-        ) {
-            Column {
-                CardTitleLayout(blur = 0) {
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 12.dp)
-                            .padding(top = 8.dp, bottom = 4.dp)
-                    ) {
-                        IconButton(
-                            modifier = Modifier
-                                .size(28.dp)
-                                .align(Alignment.CenterStart),
-                            onClick = changeExpandedState
-                        ) {
-                            Icon(
-                                modifier = Modifier.size(28.dp),
-                                painter = painterResource(R.drawable.ic_arrow_left_rounded),
-                                contentDescription = stringResource(R.string.generic_collapse)
-                            )
-                        }
-
-                        Text(
-                            modifier = Modifier.align(Alignment.Center),
-                            text = stringResource(R.string.main_task_menu)
-                        )
-                    }
-                }
-
-                LazyColumn(
-                    modifier = Modifier
-                        .fillMaxHeight()
-                        .weight(1f),
-                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp)
-                ) {
-                    items(tasks, key = { it.id }) { task ->
-                        val taskProgress by task.progress.collectAsStateWithLifecycle()
-                        val taskMessage by task.message.collectAsStateWithLifecycle()
-                        val rateBytesPerSec by task.rateBytesPerSec.collectAsStateWithLifecycle()
-
-                        TaskItem(
-                            taskProgress = taskProgress,
-                            taskMessage = taskMessage,
-                            rateBytesPerSec = rateBytesPerSec,
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(vertical = 6.dp)
-                        ) {
-                            //取消任务
-                            TaskSystem.cancelTask(task.id)
-                        }
-                    }
-
-                    items(taskFlows, key = { "task_flow_" + it.id }) { registeredFlow ->
-                        TaskFlowItem(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(vertical = 6.dp),
-                            registeredFlow = registeredFlow,
-                        )
-                    }
-                }
-            }
-        }
-    }
-}
-
-@Composable
 private fun TaskFlowItem(
     registeredFlow: RegisteredTaskFlow,
     modifier: Modifier = Modifier,
@@ -790,9 +655,7 @@ private fun TaskFlowItem(
         shape = shape,
         color = color,
         contentColor = contentColor,
-        onClick = {
-            TaskSystem.setFlowHidden(registeredFlow.id, false)
-        }
+        onClick = { TaskSystem.setFlowHidden(registeredFlow.id, false) }
     ) {
         Row(
             modifier = Modifier.padding(all = 8.dp),
@@ -814,7 +677,6 @@ private fun TaskFlowItem(
                     )
                 }
             }
-
             Icon(
                 painter = painterResource(R.drawable.ic_arrow_right_rounded),
                 contentDescription = null,
@@ -856,7 +718,6 @@ private fun TaskItem(
                     contentDescription = stringResource(R.string.generic_cancel)
                 )
             }
-
             Column(
                 modifier = Modifier
                     .weight(1f)
@@ -868,18 +729,14 @@ private fun TaskItem(
                         style = MaterialTheme.typography.labelMedium
                     )
                 }
-
-                if (taskProgress < 0) { //负数则代表不确定
-                    LinearProgressIndicator(
-                        modifier = Modifier.fillMaxWidth()
-                    )
+                if (taskProgress < 0) {
+                    LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
                 } else {
                     LinearProgressIndicator(
                         progress = { taskProgress },
                         modifier = Modifier.fillMaxWidth()
                     )
                 }
-
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(8.dp),

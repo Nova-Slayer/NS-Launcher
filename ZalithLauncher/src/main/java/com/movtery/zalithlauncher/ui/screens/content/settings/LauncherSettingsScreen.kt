@@ -162,14 +162,16 @@ fun LauncherSettingsScreen(
                         modifier = Modifier.fillMaxWidth(),
                         position = CardPosition.Top,
                         title = "Appearance",
-                        summary = "Locked to OLED Dark (NSTheme) for minimal battery and RAM usage."
+                        summary = "Locked to OLED Dark (NSTheme) for minimal battery and RAM usage.",
+                        onClick = {}
                     )
 
                     SettingsCard(
                         modifier = Modifier.fillMaxWidth(),
                         position = CardPosition.Middle,
                         title = "Language",
-                        summary = "English (locked in NS Launcher v1.0.0)"
+                        summary = "English (locked in NS Launcher v1.0.0)",
+                        onClick = {}
                     )
 
                     SwitchSettingsCard(

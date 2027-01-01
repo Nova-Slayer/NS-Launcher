@@ -100,6 +100,19 @@ fun AboutInfoScreen(
             animatedItem { ctx ->
                 ChunkLayout(
                     modifier = Modifier.animated(ctx),
+                    title = "NS Launcher Notice (GPL-3.0)"
+                ) {
+                    Text(
+                        text = "NS Launcher v${BuildConfig.VERSION_NAME} is an unofficial modified derivative of ZalithLauncher2 and PojavLauncher, licensed under GNU GPL-3.0. It is not affiliated with or endorsed by the upstream teams. Source code: $URL_PROJECT",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            }
+
+            animatedItem { ctx ->
+                ChunkLayout(
+                    modifier = Modifier.animated(ctx),
                     title = stringResource(R.string.about_launcher_title)
                 ) {
                     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
