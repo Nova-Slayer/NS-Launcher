@@ -110,27 +110,20 @@ fun <E: TitledNavKey> NavBackStack<E>.addIfEmpty(navKey: E) {
 }
 
 @Composable
-fun rememberSwapTween(): FiniteAnimationSpec<Float> {
-    val level = LauncherSettings.launcherAnimateSpeedLevel.state
-    return remember(level) {
-        tween(durationMillis = SwapTimeline.time(SwapTimeline.CONTENT_BASE))
-    }
+fun rememberSwapTween(): FiniteAnimationSpec<Float> = remember {
+    tween(durationMillis = 100)
 }
 
 /**
- * 串行页面切换编排
+ * Fast minimal transitions for NS Launcher OLED dark UI.
  */
 @Composable
-fun <T : Any> rememberTransitionSpec(): AnimatedContentTransitionScope<Scene<T>>.() -> ContentTransform {
-    val level = LauncherSettings.launcherAnimateSpeedLevel.state
-    return remember(level) {
-        val transform: AnimatedContentTransitionScope<Scene<T>>.() -> ContentTransform = {
-            val window = SwapClock.record(initialState, targetState)
+fun <T : Any> rememberTransitionSpec(): AnimatedContentTransitionScope<Scene<T>>.() -> ContentTransform =
+    remember {
+        {
             ContentTransform(
-                fadeIn(animationSpec = snap(delayMillis = window.enterDelayMillis)),
-                fadeOut(animationSpec = snap(delayMillis = window.exitDelayMillis)),
+                fadeIn(animationSpec = tween(durationMillis = 100)),
+                fadeOut(animationSpec = tween(durationMillis = 80)),
             )
         }
-        transform
     }
-}
