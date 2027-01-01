@@ -32,6 +32,9 @@ import com.movtery.zalithlauncher.utils.string.isNotEmptyOrBlank
  * [FCL DriverPlugin.kt](https://github.com/FCL-Team/FoldCraftLauncher/blob/main/FCLauncher/src/main/java/com/tungsten/fclauncher/plugins/DriverPlugin.kt)
  */
 object DriverPluginManager: ApkPluginManager() {
+    const val SYSTEM_DRIVER_ID = "ns_system_vulkan"
+    const val TURNIP_DRIVER_ID = "default turnip"
+
     private val driverList: MutableList<Driver> = mutableListOf()
 
     fun getDriverList(): List<Driver> = driverList.toList()
@@ -45,14 +48,31 @@ object DriverPluginManager: ApkPluginManager() {
     fun initDriver(context: Context) {
         driverList.clear()
         val applicationInfo = context.applicationInfo
+        // Default: OEM System Vulkan driver (Qualcomm/Mali/Tensor) — best battery life, thermals, and zero extra size
         driverList.add(
             Driver(
-                id = RendererSettings.vulkanDriver.defaultValue,
+                id = SYSTEM_DRIVER_ID,
                 appName = "",
                 appVersion = "",
-                name = "Turnip 24.3.4",
+                name = "System Vulkan (Battery & Thermal)",
+                summary = "Stock vendor GPU driver (Adreno/Mali/Tensor) — lowest heat & battery drain",
                 path = applicationInfo.nativeLibraryDir,
-                isLauncher = true
+                isLauncher = true,
+                lib = "libvulkan.so",
+                gpu = DriverGpu.ANY
+            )
+        )
+        driverList.add(
+            Driver(
+                id = TURNIP_DRIVER_ID,
+                appName = "",
+                appVersion = "",
+                name = "Turnip 24.3.4 (Adreno)",
+                summary = "Open-source Mesa driver for Snapdragon Adreno GPUs",
+                path = applicationInfo.nativeLibraryDir,
+                isLauncher = true,
+                lib = DEFAULT_DRIVER_LIB,
+                gpu = DriverGpu.ADRENO
             )
         )
     }

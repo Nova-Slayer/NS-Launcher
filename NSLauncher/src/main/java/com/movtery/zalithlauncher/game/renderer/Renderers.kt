@@ -18,14 +18,13 @@
 
 package com.movtery.zalithlauncher.game.renderer
 
-import com.movtery.zalithlauncher.game.renderer.renderers.FreedrenoRenderer
 import com.movtery.zalithlauncher.game.renderer.renderers.GL4ESRenderer
-import com.movtery.zalithlauncher.game.renderer.renderers.KopperZinkRenderer
+import com.movtery.zalithlauncher.game.renderer.renderers.LTWRenderer
 import com.movtery.zalithlauncher.game.renderer.renderers.MobileGluesRenderer
 import com.movtery.zalithlauncher.game.renderer.renderers.NGGL4ESRenderer
-import com.movtery.zalithlauncher.game.renderer.renderers.PanfrostRenderer
-import com.movtery.zalithlauncher.game.renderer.renderers.VirGLRenderer
+import com.movtery.zalithlauncher.path.PathManager
 import com.movtery.zalithlauncher.utils.logging.Logger
+import java.io.File
 
 private const val TAG = "Renderers"
 
@@ -48,15 +47,19 @@ object Renderers {
             currentRenderer = null
         }
 
+        // NS Launcher lean default renderer lineup: NG-GL4ES (Krypton Wrapper), GL4ES, LTW, MobileGlues.
+        // Vulkan Zink, VirGL, Freedreno, and Panfrost are intentionally removed to save storage & memory.
         addRenderers(
             NGGL4ESRenderer,
             GL4ESRenderer,
-            KopperZinkRenderer,
-            MobileGluesRenderer,
-            VirGLRenderer,
-            FreedrenoRenderer,
-            PanfrostRenderer
+            MobileGluesRenderer
         )
+        val hasLtwNative = runCatching {
+            File(PathManager.DIR_NATIVE_LIB, LTWRenderer.getRendererLibrary()).isFile
+        }.getOrDefault(false)
+        if (hasLtwNative) {
+            addRenderer(LTWRenderer)
+        }
     }
 
     /**

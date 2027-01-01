@@ -133,14 +133,14 @@ class ZLApplication : Application(), SingletonImageLoader.Factory {
             .memoryCachePolicy(CachePolicy.ENABLED)
             .memoryCache {
                 MemoryCache.Builder()
-                    .maxSizeBytes(20L * 1024 * 1024) // 20MB
+                    .maxSizeBytes(16L * 1024 * 1024) // 16MB lean cache
                     .weakReferencesEnabled(true) //弱引用
                     .build()
             }
             .diskCachePolicy(CachePolicy.ENABLED)
             .diskCache {
                 DiskCache.Builder()
-                    .maxSizeBytes(512L * 1024 * 1024) // 512MB
+                    .maxSizeBytes(64L * 1024 * 1024) // 64MB lean cache (saves up to 448MB storage)
                     .directory(PathManager.DIR_IMAGE_CACHE.toOkioPath())
                     .build()
             }
@@ -150,7 +150,7 @@ class ZLApplication : Application(), SingletonImageLoader.Factory {
                 add(SvgDecoder.Factory())
             }
             .addLastModifiedToFileCacheKey(true)
-            .crossfade(true)
+            .crossfade(120)
             .build()
     }
 

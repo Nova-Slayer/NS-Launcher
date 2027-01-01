@@ -21,6 +21,12 @@ package com.movtery.zalithlauncher.ui.screens.main
 
 import androidx.activity.compose.LocalOnBackPressedDispatcherOwner
 import androidx.annotation.DrawableRes
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.BorderStroke
@@ -28,6 +34,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -56,6 +63,7 @@ import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -64,6 +72,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -106,7 +115,9 @@ import com.movtery.zalithlauncher.ui.screens.content.addoninfo.AddonInfoScreen
 import com.movtery.zalithlauncher.ui.screens.content.navigateToDownload
 import com.movtery.zalithlauncher.ui.screens.navigateTo
 import com.movtery.zalithlauncher.ui.screens.onBack
-import com.movtery.zalithlauncher.ui.screens.rememberTransitionSpec
+import com.movtery.zalithlauncher.ui.screens.NsMotion
+import com.movtery.zalithlauncher.ui.screens.rememberDirectionalTabTransitionSpec
+import com.movtery.zalithlauncher.ui.screens.rememberPopTransitionSpec
 import com.movtery.zalithlauncher.ui.theme.NsPalette
 import com.movtery.zalithlauncher.ui.theme.cardColor
 import com.movtery.zalithlauncher.ui.theme.onCardColor
@@ -142,6 +153,7 @@ fun MainScreen(
     val taskFlows by TaskSystem.taskFlowsFlow.collectAsStateWithLifecycle()
     val hasActiveTasks = tasks.isNotEmpty() || taskFlows.isNotEmpty()
     var showTaskSheet by remember { mutableStateOf(false) }
+    var tabTransitionDirection by remember { mutableIntStateOf(1) }
 
     LaunchedEffect(Unit) {
         combine(TaskSystem.tasksFlow, TaskSystem.taskFlowsFlow) { t, f ->
@@ -195,10 +207,16 @@ fun MainScreen(
                     .weight(1f)
             ) {
                 NavStateHost(rootKey = screenBackStackModel.mainScreen) {
+                    val tabDirectionProvider = remember { { tabTransitionDirection } }
                     NavigationUI(
                         modifier = Modifier.fillMaxSize(),
                         screenBackStackModel = screenBackStackModel,
-                        toMainScreen = toMainScreen,
+                        tabDirectionProvider = tabDirectionProvider,
+                        toMainScreen = {
+                            val from = currentTab?.ordinal
+                            tabTransitionDirection = NsMotion.tabDirection(from, NsRootTab.PLAY.ordinal)
+                            toMainScreen()
+                        },
                         eventViewModel = eventViewModel,
                         modpackImportViewModel = modpackImportViewModel,
                         modifyVersionViewModel = modifyVersionViewModel,
@@ -231,6 +249,8 @@ fun MainScreen(
                 NsBottomNavBar(
                     currentTab = currentTab,
                     onSelectTab = { tab ->
+                        val from = currentTab?.ordinal
+                        tabTransitionDirection = NsMotion.tabDirection(from, tab.ordinal)
                         when (tab) {
                             NsRootTab.PLAY -> screenBackStackModel.mainScreen.clearWith(NormalNavKey.LauncherMain)
                             NsRootTab.INSTANCES -> screenBackStackModel.mainScreen.clearWith(NormalNavKey.VersionsManager)
@@ -362,53 +382,92 @@ private fun NsBottomNavBar(
     currentTab: NsRootTab?,
     onSelectTab: (NsRootTab) -> Unit
 ) {
+    var lastSelectedIndex by remember { mutableIntStateOf(currentTab?.ordinal ?: 0) }
+    LaunchedEffect(currentTab) {
+        if (currentTab != null) lastSelectedIndex = currentTab.ordinal
+    }
+
     Column(
         modifier = Modifier
             .fillMaxWidth()
             .background(NsPalette.NavBar)
     ) {
         HorizontalDivider(thickness = 1.dp, color = NsPalette.Border)
-        Row(
+        BoxWithConstraints(
             modifier = Modifier
                 .fillMaxWidth()
                 .height(48.dp)
-                .padding(horizontal = 10.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceEvenly
+                .padding(horizontal = 10.dp, vertical = 6.dp)
         ) {
-            NsRootTab.entries.forEach { tab ->
-                val selected = currentTab == tab
-                val contentColor = if (selected) NsPalette.OnAccent else NsPalette.TextSecondary
-                Surface(
-                    shape = RoundedCornerShape(10.dp),
-                    color = if (selected) NsPalette.Accent else Color.Transparent,
-                    modifier = Modifier
-                        .weight(1f)
-                        .fillMaxHeight(0.76f)
-                        .padding(horizontal = 4.dp)
-                        .clip(RoundedCornerShape(10.dp))
-                        .clickable { onSelectTab(tab) }
-                ) {
-                    Row(
-                        modifier = Modifier.fillMaxSize(),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.Center
+            val tabCount = NsRootTab.entries.size
+            val slotWidth = maxWidth / tabCount
+            val pillOffsetX by animateDpAsState(
+                targetValue = slotWidth * (currentTab?.ordinal ?: lastSelectedIndex),
+                animationSpec = spring(
+                    dampingRatio = 0.78f,
+                    stiffness = Spring.StiffnessMediumLow
+                ),
+                label = "ns_tab_pill_offset"
+            )
+            val pillAlpha by animateFloatAsState(
+                targetValue = if (currentTab != null) 1f else 0f,
+                animationSpec = tween(durationMillis = 180, easing = NsMotion.GlideEasing),
+                label = "ns_tab_pill_alpha"
+            )
+
+            // Sliding chalk indicator gliding smoothly on GPU layer (zero layout pass per frame)
+            Box(
+                modifier = Modifier
+                    .width(slotWidth)
+                    .fillMaxHeight()
+                    .graphicsLayer {
+                        translationX = pillOffsetX.toPx()
+                        alpha = pillAlpha
+                    }
+                    .padding(horizontal = 4.dp)
+                    .background(NsPalette.Accent, RoundedCornerShape(10.dp))
+            )
+
+            Row(
+                modifier = Modifier.fillMaxSize(),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                NsRootTab.entries.forEach { tab ->
+                    val selected = currentTab == tab
+                    val contentColor by animateColorAsState(
+                        targetValue = if (selected) NsPalette.OnAccent else NsPalette.TextSecondary,
+                        animationSpec = tween(durationMillis = 180, easing = NsMotion.GlideEasing),
+                        label = "ns_tab_content_color_${tab.name}"
+                    )
+                    Box(
+                        modifier = Modifier
+                            .weight(1f)
+                            .fillMaxHeight()
+                            .padding(horizontal = 4.dp)
+                            .clip(RoundedCornerShape(10.dp))
+                            .clickable { onSelectTab(tab) },
+                        contentAlignment = Alignment.Center
                     ) {
-                        Icon(
-                            painter = painterResource(tab.icon),
-                            contentDescription = tab.label,
-                            tint = contentColor,
-                            modifier = Modifier.size(17.dp)
-                        )
-                        Spacer(modifier = Modifier.width(6.dp))
-                        Text(
-                            text = tab.label,
-                            style = MaterialTheme.typography.labelMedium.copy(
-                                fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium
-                            ),
-                            color = contentColor,
-                            maxLines = 1
-                        )
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.Center
+                        ) {
+                            Icon(
+                                painter = painterResource(tab.icon),
+                                contentDescription = tab.label,
+                                tint = contentColor,
+                                modifier = Modifier.size(17.dp)
+                            )
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Text(
+                                text = tab.label,
+                                style = MaterialTheme.typography.labelMedium.copy(
+                                    fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium
+                                ),
+                                color = contentColor,
+                                maxLines = 1
+                            )
+                        }
                     }
                 }
             }
@@ -453,6 +512,7 @@ private fun FloatingTaskPill(
 private fun NavigationUI(
     modifier: Modifier = Modifier,
     screenBackStackModel: ScreenBackStackViewModel,
+    tabDirectionProvider: () -> Int,
     toMainScreen: () -> Unit,
     eventViewModel: EventViewModel,
     modpackImportViewModel: ModpackImportViewModel,
@@ -494,8 +554,8 @@ private fun NavigationUI(
             backStack = backStack,
             modifier = modifier,
             onBack = { onBack(backStack) },
-            transitionSpec = rememberTransitionSpec(),
-            popTransitionSpec = rememberTransitionSpec(),
+            transitionSpec = rememberDirectionalTabTransitionSpec(tabDirectionProvider),
+            popTransitionSpec = rememberPopTransitionSpec(),
             entryProvider = entryProvider {
                 entry<NormalNavKey.LauncherMain> {
                     LauncherScreen(

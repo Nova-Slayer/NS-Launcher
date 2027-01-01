@@ -210,7 +210,9 @@ class GameLauncher(
         envMap["DRIVER_PATH"] = driver.path
         envMap["DRIVER_LIB"] = driver.lib
         envMap["DRIVER_GPU"] = driver.gpu.id
-        envMap["POJAV_ZINK_PREFER_SYSTEM_DRIVER"] = if (version.isZinkPreferSystemDriverEnabled()) "1" else "0"
+        val preferSystem = driver.id == DriverPluginManager.SYSTEM_DRIVER_ID ||
+            version.isZinkPreferSystemDriverEnabled()
+        envMap["POJAV_ZINK_PREFER_SYSTEM_DRIVER"] = if (preferSystem) "1" else "0"
 
         checkAndUsedJSPH(envMap, runtime)
         version.getVersionInfo()?.loaderInfos?.forEach { info ->

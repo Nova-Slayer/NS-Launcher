@@ -224,7 +224,15 @@ fun RendererSettingsScreen(
                             title = stringResource(R.string.settings_renderer_vulkan_driver_system_title),
                             summary = stringResource(R.string.settings_renderer_vulkan_driver_system_summary),
                             onCheckedChange = { checked ->
-                                if (checked && isAdrenoGPU()) adrenoGPUAlert = true
+                                if (checked) {
+                                    if (isAdrenoGPU()) {
+                                        adrenoGPUAlert = true
+                                    } else {
+                                        RendererSettings.vulkanDriver.save(DriverPluginManager.SYSTEM_DRIVER_ID)
+                                    }
+                                } else if (RendererSettings.vulkanDriver.getValue() == DriverPluginManager.SYSTEM_DRIVER_ID) {
+                                    RendererSettings.vulkanDriver.save(DriverPluginManager.TURNIP_DRIVER_ID)
+                                }
                             }
                         )
 
@@ -234,6 +242,7 @@ fun RendererSettingsScreen(
                                 text = stringResource(R.string.settings_renderer_zink_driver_adreno),
                                 onConfirm = {
                                     RendererSettings.zinkPreferSystemDriver.save(true)
+                                    RendererSettings.vulkanDriver.save(DriverPluginManager.SYSTEM_DRIVER_ID)
                                     adrenoGPUAlert = false
                                 },
                                 onDismiss = {
@@ -275,7 +284,12 @@ fun RendererSettingsScreen(
                                 )
                             }
                         },
-                        enabled = !hasVulkanSupport || !RendererSettings.zinkPreferSystemDriver.state
+                        onValueChange = { selectedDriver ->
+                            RendererSettings.zinkPreferSystemDriver.save(
+                                selectedDriver.id == DriverPluginManager.SYSTEM_DRIVER_ID
+                            )
+                        },
+                        enabled = true
                     )
 
                     ListSettingsCard(

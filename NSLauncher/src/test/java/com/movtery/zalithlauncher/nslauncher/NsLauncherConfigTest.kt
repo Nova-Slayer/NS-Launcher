@@ -375,4 +375,31 @@ class NsLauncherConfigTest {
         assertFalse(NsModpackPreset.isModSlugAlreadyInstalled(listOf("sodium-options-api-1.0.0.jar"), "sodium"))
         assertFalse(NsModpackPreset.isModSlugAlreadyInstalled(listOf("iris-1.8.0.jar"), "sodium"))
     }
+
+    @Test
+    fun ltwRenderer_exposesOpenGles3ContractForBridges() {
+        val ltw = com.movtery.zalithlauncher.game.renderer.renderers.LTWRenderer
+        assertTrue(ltw.getRendererId().startsWith("opengles"))
+        assertEquals("libltw.so", ltw.getRendererLibrary())
+        assertEquals("libltw.so", ltw.getRendererEGL())
+        assertTrue(ltw.supportsSfpewByDefault())
+        assertEquals("3", ltw.getRendererEnv().value["LIBGL_ES"])
+    }
+
+    @Test
+    fun driverPluginManager_hasDistinctSystemAndTurnipIds() {
+        val sysId = com.movtery.zalithlauncher.game.plugin.driver.DriverPluginManager.SYSTEM_DRIVER_ID
+        val turnipId = com.movtery.zalithlauncher.game.plugin.driver.DriverPluginManager.TURNIP_DRIVER_ID
+        assertTrue(sysId.isNotBlank() && turnipId.isNotBlank())
+        assertFalse(sysId == turnipId)
+    }
+
+    @Test
+    fun nsMotion_computesDirectionalTabGlides() {
+        val motion = com.movtery.zalithlauncher.ui.screens.NsMotion
+        assertEquals(1, motion.tabDirection(0, 2))
+        assertEquals(-1, motion.tabDirection(3, 1))
+        assertEquals(0, motion.tabDirection(1, 1))
+        assertEquals(0, motion.tabDirection(null, 2))
+    }
 }

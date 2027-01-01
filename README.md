@@ -6,8 +6,15 @@ A lightweight, battery-conscious **Minecraft: Java Edition** launcher for Androi
 
 > NS Launcher is an unofficial modified derivative of [ZalithLauncher2](https://github.com/ZalithLauncher/ZalithLauncher2) and [PojavLauncher](https://github.com/PojavLauncherTeam/PojavLauncher). It is not affiliated with or endorsed by upstream teams.
 
-## Highlights (v1.2.0)
+## Highlights (v1.3.0)
 
+- **Ultra-Lean Renderer Lineup (~89.5 MB bloat stripped):**
+  - Default renderers trimmed strictly to **Krypton Wrapper (NG-GL4ES)**, **GL4ES**, **MobileGlues**, and **LTW (Lightweight, LGPL-3.0)** — Vulkan Zink, VirGL, Freedreno, and Panfrost removed (along with `kopper-zink-release.aar`, `libOSMesa_*.so`, `libvirgl_test_server.so`, and non-arm64 Terracotta libs).
+- **Battery-First Vulkan Drivers:**
+  - Defaults to **System Vulkan (Battery & Thermal)** (stock vendor Adreno/Mali/Tensor driver — zero extra size, optimal clock-gating & thermals) alongside bundled **Turnip 24.3.4 (Adreno)** and external FCL driver plugin support.
+- **Fluid Gliding UI & Lower Footprint:**
+  - Spring-sliding bottom nav indicator pill, directional gliding tab transitions, and push/pop slide-glide animations (GPU-only `translationX`/`scale`/`alpha`, zero blur or idle CPU drain).
+  - Coil disk cache capped at **64 MB** (down from 512 MB) and memory cache at **16 MB**.
 - **Smart Storage System (`More → Storage Manager`):**
   - Live device free-space meter, low-storage warnings (`< 1.5 GB` warn, `< 500 MB` pre-launch guard), and launcher breakdown (Instances, Mods & Worlds, Java Runtimes, Caches, Logs).
   - **1-Tap Safe Clean** (clears temp/download/image caches & old logs while protecting worlds, mods, configs & accounts), **Unused Asset Cleanup** (`GameAssetCleaner`), and **Crash Log Cleaner**.
@@ -33,7 +40,7 @@ A lightweight, battery-conscious **Minecraft: Java Edition** launcher for Androi
 1. Optional secret under **Settings → Secrets and variables → Actions**:
    - `CURSEFORGE_API_KEY` (already configured for official builds)
    - Optional release signing secrets: `NS_KEYSTORE_BASE64`, `KEY_ALIAS`, `STORE_PASSWORD`, `KEY_PASSWORD`
-2. Workflow **Build NS Launcher (arm64-v8a)** runs on push to `main` (or manually via **Actions → Run workflow**) and outputs `NSLauncher-1.2.0-arm64-v8a.apk`.
+2. Workflow **Build NS Launcher (arm64-v8a)** runs on push to `main` (or manually via **Actions → Run workflow**) and outputs `NSLauncher-1.3.0-arm64-v8a.apk`.
 
 ## License & Attribution
 

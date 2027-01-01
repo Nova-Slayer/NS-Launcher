@@ -20,11 +20,14 @@ package com.movtery.zalithlauncher.ui.screens
 
 import androidx.compose.animation.AnimatedContentTransitionScope
 import androidx.compose.animation.ContentTransform
+import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.FiniteAnimationSpec
-import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.navigation3.runtime.NavBackStack
@@ -109,21 +112,105 @@ fun <E: TitledNavKey> NavBackStack<E>.addIfEmpty(navKey: E) {
     }
 }
 
+/**
+ * Shared silky glide curve (Material 3 emphasized decelerate) — GPU-only transforms,
+ * zero blur or idle overhead.
+ */
+object NsMotion {
+    val GlideEasing = CubicBezierEasing(0.20f, 0.0f, 0.0f, 1.0f)
+    const val TAB_ENTER_MS = 270
+    const val TAB_EXIT_MS = 210
+    const val PUSH_ENTER_MS = 250
+    const val PUSH_EXIT_MS = 200
+
+    /** Returns +1 when moving right across root tabs, -1 when moving left, 0 otherwise. */
+    fun tabDirection(fromIndex: Int?, toIndex: Int?): Int = when {
+        fromIndex == null || toIndex == null || fromIndex == toIndex -> 0
+        toIndex > fromIndex -> 1
+        else -> -1
+    }
+}
+
 @Composable
 fun rememberSwapTween(): FiniteAnimationSpec<Float> = remember {
-    tween(durationMillis = 100)
+    tween(durationMillis = 160, easing = NsMotion.GlideEasing)
 }
 
 /**
- * Fast minimal transitions for NS Launcher OLED dark UI.
+ * Fluid gliding forward transition for NS Launcher OLED UI (GPU-only slide + fade).
  */
 @Composable
 fun <T : Any> rememberTransitionSpec(): AnimatedContentTransitionScope<Scene<T>>.() -> ContentTransform =
     remember {
         {
             ContentTransform(
-                fadeIn(animationSpec = tween(durationMillis = 100)),
-                fadeOut(animationSpec = tween(durationMillis = 80)),
+                targetContentEnter = slideInHorizontally(
+                    animationSpec = tween(durationMillis = NsMotion.PUSH_ENTER_MS, easing = NsMotion.GlideEasing),
+                    initialOffsetX = { fullWidth -> (fullWidth * 0.14f).toInt() }
+                ) + fadeIn(
+                    animationSpec = tween(durationMillis = 210, easing = NsMotion.GlideEasing)
+                ),
+                initialContentExit = slideOutHorizontally(
+                    animationSpec = tween(durationMillis = NsMotion.PUSH_EXIT_MS, easing = NsMotion.GlideEasing),
+                    targetOffsetX = { fullWidth -> -(fullWidth * 0.08f).toInt() }
+                ) + fadeOut(
+                    animationSpec = tween(durationMillis = 170, easing = NsMotion.GlideEasing)
+                )
+            )
+        }
+    }
+
+/**
+ * Fluid gliding pop transition mirroring forward push.
+ */
+@Composable
+fun <T : Any> rememberPopTransitionSpec(): AnimatedContentTransitionScope<Scene<T>>.() -> ContentTransform =
+    remember {
+        {
+            ContentTransform(
+                targetContentEnter = slideInHorizontally(
+                    animationSpec = tween(durationMillis = NsMotion.PUSH_ENTER_MS, easing = NsMotion.GlideEasing),
+                    initialOffsetX = { fullWidth -> -(fullWidth * 0.08f).toInt() }
+                ) + fadeIn(
+                    animationSpec = tween(durationMillis = 210, easing = NsMotion.GlideEasing)
+                ),
+                initialContentExit = slideOutHorizontally(
+                    animationSpec = tween(durationMillis = NsMotion.PUSH_EXIT_MS, easing = NsMotion.GlideEasing),
+                    targetOffsetX = { fullWidth -> (fullWidth * 0.14f).toInt() }
+                ) + fadeOut(
+                    animationSpec = tween(durationMillis = 170, easing = NsMotion.GlideEasing)
+                )
+            )
+        }
+    }
+
+/**
+ * Directional buttery glide for bottom-nav root tab switching ("sliding" feel).
+ */
+@Composable
+fun <T : Any> rememberDirectionalTabTransitionSpec(
+    directionProvider: () -> Int
+): AnimatedContentTransitionScope<Scene<T>>.() -> ContentTransform =
+    remember(directionProvider) {
+        {
+            val dir = directionProvider()
+            val sign = if (dir < 0) -1 else 1
+            ContentTransform(
+                targetContentEnter = slideInHorizontally(
+                    animationSpec = tween(durationMillis = NsMotion.TAB_ENTER_MS, easing = NsMotion.GlideEasing),
+                    initialOffsetX = { fullWidth -> sign * (fullWidth * 0.22f).toInt() }
+                ) + scaleIn(
+                    initialScale = 0.985f,
+                    animationSpec = tween(durationMillis = NsMotion.TAB_ENTER_MS, easing = NsMotion.GlideEasing)
+                ) + fadeIn(
+                    animationSpec = tween(durationMillis = 220, easing = NsMotion.GlideEasing)
+                ),
+                initialContentExit = slideOutHorizontally(
+                    animationSpec = tween(durationMillis = NsMotion.TAB_EXIT_MS, easing = NsMotion.GlideEasing),
+                    targetOffsetX = { fullWidth -> -sign * (fullWidth * 0.14f).toInt() }
+                ) + fadeOut(
+                    animationSpec = tween(durationMillis = 180, easing = NsMotion.GlideEasing)
+                )
             )
         }
     }

@@ -405,9 +405,11 @@ class GameLaunchFlow(scope: CoroutineScope) {
 
         // 设备完全支持 Vulkan 时，游戏走 Vulkan 后端渲染，跳过渲染器的版本支持检查
         if (version.hasVulkanBackend()) {
+            val driverId = version.getDriver()
             val request = VulkanCheckRequest(
-                driverId = version.getDriver(),
-                useCustomDriver = !version.isZinkPreferSystemDriverEnabled()
+                driverId = driverId,
+                useCustomDriver = !version.isZinkPreferSystemDriverEnabled() &&
+                    driverId != com.movtery.zalithlauncher.game.plugin.driver.DriverPluginManager.SYSTEM_DRIVER_ID
             )
             if (ensureVulkanSupported(minecraftVersion, request)) return
         }

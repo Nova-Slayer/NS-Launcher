@@ -6,6 +6,7 @@ on:
       - main
       - feat/ns-launcher-v1.1
       - feat/ns-launcher-v1.2
+      - feat/ns-launcher-v1.3
     tags:
       - 'v*'
   workflow_dispatch:
@@ -68,6 +69,39 @@ jobs:
         run: |
           echo "$NS_KEYSTORE_BASE64" | base64 --decode > NSLauncher/ns-release.jks
           echo "NS_KEYSTORE_PATH=ns-release.jks" >> "$GITHUB_ENV"
+
+      - name: Set up JDK 11 for LTW build
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '11'
+
+      - name: Build LTW renderer (arm64-v8a, LGPL-3.0)
+        run: |
+          LTW_SHA="ec0e899247bf79e93159c9e63e01cad2a54449d4"
+          LTW_NDK="28.2.13676358"
+          if [ ! -f "$ANDROID_HOME/ndk/$LTW_NDK/source.properties" ]; then
+            SDKMGR="$(command -v sdkmanager || ls "$ANDROID_HOME"/cmdline-tools/*/bin/sdkmanager 2>/dev/null | head -n 1 || true)"
+            if [ -n "$SDKMGR" ]; then
+              "$SDKMGR" --install "ndk;$LTW_NDK"
+            fi
+          fi
+          rm -rf "$RUNNER_TEMP/ltw-src"
+          git clone https://github.com/MojoLauncher/LTW.git "$RUNNER_TEMP/ltw-src"
+          git -C "$RUNNER_TEMP/ltw-src" checkout "$LTW_SHA"
+          chmod +x "$RUNNER_TEMP/ltw-src/gradlew"
+          (cd "$RUNNER_TEMP/ltw-src" && ./gradlew :ltw:assembleRelease --no-daemon)
+          unzip -p "$RUNNER_TEMP/ltw-src/ltw/build/outputs/aar/ltw-release.aar" jni/arm64-v8a/libltw.so > NSLauncher/src/main/jniLibs/arm64-v8a/libltw.so
+          test -s NSLauncher/src/main/jniLibs/arm64-v8a/libltw.so
+          mkdir -p NSLauncher/src/main/assets/licenses
+          cp "$RUNNER_TEMP/ltw-src/LICENSE" NSLauncher/src/main/assets/licenses/ltw-lgplv3-license.txt
+          ls -lh NSLauncher/src/main/jniLibs/arm64-v8a/libltw.so
+
+      - name: Set up JDK 21 for NS Launcher
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '21'
 
       - name: Run NS Launcher unit tests
         run: |

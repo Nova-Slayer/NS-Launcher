@@ -38,9 +38,9 @@ object RendererSettings : SettingsRegistry() {
     val sfpewRelaxedContext = boolSetting("sfpewRelaxedContext", false)
 
     /**
-     * Vulkan 驱动器
+     * Vulkan 驱动器（默认使用省电/温控最佳的系统 Vulkan 驱动）
      */
-    val vulkanDriver = stringSetting("vulkanDriver", "default turnip")
+    val vulkanDriver = stringSetting("vulkanDriver", "ns_system_vulkan")
 
     /**
      * 图形 API（Minecraft 26.2+）
@@ -83,9 +83,9 @@ object RendererSettings : SettingsRegistry() {
     val requestMaxRefreshRate = boolSetting("requestMaxRefreshRate", false)
 
     /**
-     * 使用系统的 Vulkan 驱动
+     * 使用系统的 Vulkan 驱动（默认开启以降低功耗和发热）
      */
-    val zinkPreferSystemDriver = boolSetting("zinkPreferSystemDriver", false)
+    val zinkPreferSystemDriver = boolSetting("zinkPreferSystemDriver", true)
 
     /**
      * Zink 垂直同步
