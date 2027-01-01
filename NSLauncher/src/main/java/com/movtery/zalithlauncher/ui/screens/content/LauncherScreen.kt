@@ -15,9 +15,12 @@ import androidx.annotation.DrawableRes
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -37,26 +40,36 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.movtery.zalithlauncher.BuildConfig
 import com.movtery.zalithlauncher.R
+import com.movtery.zalithlauncher.coroutine.Task
 import com.movtery.zalithlauncher.coroutine.TaskSystem
 import com.movtery.zalithlauncher.game.account.AccountsManager
 import com.movtery.zalithlauncher.game.account.getAccountTypeName
@@ -64,13 +77,23 @@ import com.movtery.zalithlauncher.game.multirt.RuntimesManager
 import com.movtery.zalithlauncher.game.renderer.Renderers
 import com.movtery.zalithlauncher.game.version.installed.Version
 import com.movtery.zalithlauncher.game.version.installed.VersionsManager
+import com.movtery.zalithlauncher.nslauncher.DeviceSnapshot
+import com.movtery.zalithlauncher.nslauncher.FavoriteServer
+import com.movtery.zalithlauncher.nslauncher.NsDeviceMonitor
+import com.movtery.zalithlauncher.nslauncher.NsFavoriteServers
+import com.movtery.zalithlauncher.nslauncher.NsModpackPreset
 import com.movtery.zalithlauncher.nslauncher.NsPlayHubState
 import com.movtery.zalithlauncher.nslauncher.NsRuntimeHelper
+import com.movtery.zalithlauncher.nslauncher.NsStorageEngine
 import com.movtery.zalithlauncher.nslauncher.PlayAction
+import com.movtery.zalithlauncher.nslauncher.PowerProfile
+import com.movtery.zalithlauncher.nslauncher.PresetInstallResult
 import com.movtery.zalithlauncher.setting.GameSettings
 import com.movtery.zalithlauncher.setting.LauncherSettings
 import com.movtery.zalithlauncher.setting.RendererSettings
+import com.movtery.zalithlauncher.setting.enums.ResolutionRule
 import com.movtery.zalithlauncher.setting.unit.getOrMin
+import com.movtery.zalithlauncher.ui.androidText
 import com.movtery.zalithlauncher.ui.guide.GuideKeys
 import com.movtery.zalithlauncher.ui.screens.NestedNavKey
 import com.movtery.zalithlauncher.ui.screens.NormalNavKey
@@ -82,6 +105,13 @@ import com.movtery.zalithlauncher.ui.screens.content.home.RendererPickerSheet
 import com.movtery.zalithlauncher.ui.screens.navigateTo
 import com.movtery.zalithlauncher.ui.theme.NsPalette
 import com.movtery.zalithlauncher.viewmodel.ScreenBackStackViewModel
+import java.util.Locale
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.isActive
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 private sealed interface QuickSheet {
     data object None : QuickSheet
@@ -91,6 +121,7 @@ private sealed interface QuickSheet {
     data object Java : QuickSheet
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun LauncherScreen(
     backStackViewModel: ScreenBackStackViewModel,
@@ -102,7 +133,12 @@ fun LauncherScreen(
     onExportVersion: (Version) -> Unit = {},
     onOpenFileManager: (String) -> Unit = {},
     onOpenJavaManager: () -> Unit = {},
+    onOpenStorage: () -> Unit = {},
 ) {
+    val context = LocalContext.current
+    val lifecycleOwner = LocalLifecycleOwner.current
+    val scope = rememberCoroutineScope()
+
     val currentAccount by AccountsManager.currentAccountFlow.collectAsState()
     val currentVersion by VersionsManager.currentVersion.collectAsState()
     val allVersions by VersionsManager.versions.collectAsState()
@@ -111,13 +147,58 @@ fun LauncherScreen(
     val runningCount = activeTasks.size + activeFlows.size
 
     var configRefreshTick by remember { mutableIntStateOf(0) }
+    var serverRefreshTick by remember { mutableIntStateOf(0) }
     var activeSheet by remember { mutableStateOf<QuickSheet>(QuickSheet.None) }
     var missingJreMessage by remember { mutableStateOf<String?>(null) }
+    var deviceSnapshot by remember { mutableStateOf<DeviceSnapshot?>(null) }
+    var showAddServerDialog by remember { mutableStateOf(false) }
+    var fpsInstallResult by remember { mutableStateOf<PresetInstallResult?>(null) }
+
+    // Poll telemetry only while the screen is resumed (addObserver dispatches ON_RESUME when already RESUMED)
+    DisposableEffect(lifecycleOwner, context) {
+        var pollJob: Job? = null
+        val observer = LifecycleEventObserver { _, event ->
+            when (event) {
+                Lifecycle.Event.ON_RESUME -> {
+                    pollJob?.cancel()
+                    pollJob = scope.launch {
+                        while (isActive) {
+                            deviceSnapshot = withContext(Dispatchers.IO) {
+                                NsDeviceMonitor.readDeviceSnapshot(context)
+                            }
+                            delay(15_000L)
+                        }
+                    }
+                }
+                Lifecycle.Event.ON_PAUSE -> {
+                    pollJob?.cancel()
+                    pollJob = null
+                }
+                else -> {}
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose {
+            pollJob?.cancel()
+            lifecycleOwner.lifecycle.removeObserver(observer)
+        }
+    }
 
     val activeVersion = currentVersion?.takeIf { it.isValid() }
+    val fpsTaskId = activeVersion?.let { "ns_fps_preset_${it.getVersionName()}" }
+    val isInstallingFps = fpsTaskId != null && activeTasks.any { it.id == fpsTaskId }
     val recentVersions = remember(allVersions, activeVersion) {
         allVersions.filter { it.isValid() && it.getVersionName() != activeVersion?.getVersionName() }.take(3)
     }
+    val favoriteServers = remember(serverRefreshTick) {
+        NsFavoriteServers.parseServers(LauncherSettings.favoriteServers.getValue())
+    }
+    val powerProfile = remember(configRefreshTick) {
+        LauncherSettings.powerProfile.getValue()
+    }
+    val canInstallFpsPreset = activeVersion?.let {
+        NsModpackPreset.resolveLoaderSlug(it.getVersionInfo()?.primaryLoader?.loader) != null
+    } == true
 
     val toAccounts: () -> Unit = {
         backStackViewModel.mainScreen.navigateTo(
@@ -131,13 +212,41 @@ fun LauncherScreen(
     val toDownload: () -> Unit = {
         backStackViewModel.navigateToDownload()
     }
+    val applyPowerProfile: (PowerProfile) -> Unit = { profile ->
+        LauncherSettings.powerProfile.save(profile)
+        RendererSettings.resolutionRule.save(ResolutionRule.PERCENTAGE)
+        RendererSettings.resolutionRatio.save(profile.resolutionRatio)
+        RendererSettings.sustainedPerformance.save(profile.sustainedPerformance)
+        RendererSettings.requestMaxRefreshRate.save(profile.requestMaxRefreshRate)
+        configRefreshTick++
+    }
+    val launchFpsPreset: (Version) -> Unit = { version ->
+        val taskId = "ns_fps_preset_${version.getVersionName()}"
+        if (!TaskSystem.containsTask(taskId)) {
+            TaskSystem.submitTask(
+                Task.runTask(
+                    id = taskId,
+                    dispatcher = Dispatchers.IO,
+                    task = { task ->
+                        val result = NsModpackPreset.installFabricFpsPreset(version) { progress, msg ->
+                            task.updateProgress(progress)
+                            task.updateMessage(androidText(msg))
+                        }
+                        withContext(Dispatchers.Main) {
+                            fpsInstallResult = result
+                        }
+                    }
+                )
+            )
+        }
+    }
 
     Column(
         modifier = Modifier
             .fillMaxSize()
             .background(NsPalette.Canvas)
-            .padding(horizontal = 18.dp, vertical = 12.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp)
+            .padding(horizontal = 18.dp, vertical = 10.dp),
+        verticalArrangement = Arrangement.spacedBy(9.dp)
     ) {
         // Header: Minimal brand + creator credit + account chip
         Row(
@@ -185,14 +294,14 @@ fun LauncherScreen(
                 modifier = Modifier.clickable(onClick = toAccounts)
             ) {
                 Row(
-                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     Surface(
                         shape = CircleShape,
                         color = if (currentAccount != null) NsPalette.Elevated else NsPalette.Pill,
-                        modifier = Modifier.size(26.dp)
+                        modifier = Modifier.size(25.dp)
                     ) {
                         Box(contentAlignment = Alignment.Center) {
                             Text(
@@ -227,6 +336,16 @@ fun LauncherScreen(
             }
         }
 
+        // Compact Battery / Temp / RAM / Storage live monitor strip
+        deviceSnapshot?.let { snap ->
+            DeviceMonitorStrip(
+                snapshot = snap,
+                currentProfile = powerProfile,
+                onOpenStorage = onOpenStorage,
+                onApplySuggestedProfile = applyPowerProfile
+            )
+        }
+
         // Main 2-column sensorLandscape Play Hub (scrollable fallback for ultra-short displays)
         Row(
             modifier = Modifier
@@ -234,13 +353,13 @@ fun LauncherScreen(
                 .weight(1f),
             horizontalArrangement = Arrangement.spacedBy(14.dp)
         ) {
-            // LEFT COLUMN: Active Instance + Recent Instances
+            // LEFT COLUMN: Active Instance + Recent Instances + Quick Server Join
             Column(
                 modifier = Modifier
                     .weight(1.05f)
                     .fillMaxHeight()
                     .verticalScroll(rememberScrollState()),
-                verticalArrangement = Arrangement.spacedBy(8.dp)
+                verticalArrangement = Arrangement.spacedBy(7.dp)
             ) {
                 Text(
                     text = "ACTIVE INSTANCE",
@@ -258,14 +377,14 @@ fun LauncherScreen(
                         border = BorderStroke(1.dp, NsPalette.Border),
                         modifier = Modifier
                             .fillMaxWidth()
-                            .heightIn(min = 128.dp)
+                            .heightIn(min = 118.dp)
                             .clickable(onClick = toInstances)
                     ) {
                         Column(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .padding(14.dp),
-                            verticalArrangement = Arrangement.spacedBy(14.dp)
+                                .padding(13.dp),
+                            verticalArrangement = Arrangement.spacedBy(12.dp)
                         ) {
                             Row(
                                 verticalAlignment = Alignment.CenterVertically,
@@ -275,7 +394,7 @@ fun LauncherScreen(
                                     shape = RoundedCornerShape(10.dp),
                                     color = NsPalette.Elevated,
                                     border = BorderStroke(1.dp, NsPalette.BorderStrong),
-                                    modifier = Modifier.size(46.dp)
+                                    modifier = Modifier.size(44.dp)
                                 ) {
                                     Box(contentAlignment = Alignment.Center) {
                                         Text(
@@ -311,10 +430,10 @@ fun LauncherScreen(
                                 }
                             }
 
-                            Row(
+                            FlowRow(
                                 modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                verticalAlignment = Alignment.CenterVertically
+                                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                verticalArrangement = Arrangement.spacedBy(6.dp)
                             ) {
                                 InstanceActionChip(
                                     label = "Settings",
@@ -331,6 +450,14 @@ fun LauncherScreen(
                                     icon = R.drawable.ic_share_filled,
                                     onClick = { onExportVersion(activeVersion) }
                                 )
+                                if (canInstallFpsPreset) {
+                                    InstanceActionChip(
+                                        label = if (isInstallingFps) "Installing…" else "FPS Mods",
+                                        icon = R.drawable.ic_rocket_launch_filled,
+                                        enabled = !isInstallingFps,
+                                        onClick = { launchFpsPreset(activeVersion) }
+                                    )
+                                }
                             }
                         }
                     }
@@ -341,13 +468,13 @@ fun LauncherScreen(
                         border = BorderStroke(1.dp, NsPalette.Border),
                         modifier = Modifier
                             .fillMaxWidth()
-                            .heightIn(min = 128.dp)
+                            .heightIn(min = 118.dp)
                             .clickable(onClick = toDownload)
                     ) {
                         Column(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .padding(18.dp),
+                                .padding(16.dp),
                             verticalArrangement = Arrangement.Center,
                             horizontalAlignment = Alignment.CenterHorizontally
                         ) {
@@ -389,7 +516,7 @@ fun LauncherScreen(
                             ) {
                                 Text(
                                     text = version.getVersionName(),
-                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp),
+                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
                                     style = MaterialTheme.typography.labelMedium,
                                     color = NsPalette.TextPrimary,
                                     maxLines = 1,
@@ -408,8 +535,82 @@ fun LauncherScreen(
                                 contentDescription = "All Instances",
                                 tint = NsPalette.TextPrimary,
                                 modifier = Modifier
-                                    .padding(6.dp)
+                                    .padding(5.dp)
                                     .size(18.dp)
+                            )
+                        }
+                    }
+                }
+
+                // Quick Server Join / Favorites
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(top = 2.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = "QUICK SERVERS",
+                        style = MaterialTheme.typography.labelSmall.copy(
+                            fontWeight = FontWeight.Bold,
+                            letterSpacing = 1.sp
+                        ),
+                        color = NsPalette.TextMuted
+                    )
+                    Surface(
+                        shape = RoundedCornerShape(8.dp),
+                        color = NsPalette.Pill,
+                        border = BorderStroke(1.dp, NsPalette.Border),
+                        modifier = Modifier.clickable { showAddServerDialog = true }
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(3.dp)
+                        ) {
+                            Icon(
+                                painter = painterResource(R.drawable.ic_add),
+                                contentDescription = "Add Server",
+                                tint = NsPalette.TextPrimary,
+                                modifier = Modifier.size(12.dp)
+                            )
+                            Text(
+                                text = "Add",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = NsPalette.TextPrimary
+                            )
+                        }
+                    }
+                }
+
+                if (favoriteServers.isEmpty()) {
+                    Text(
+                        text = "Pin favorite servers for 1-tap launch.",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = NsPalette.TextMuted
+                    )
+                } else {
+                    FlowRow(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        verticalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        favoriteServers.forEach { server ->
+                            QuickServerChip(
+                                server = server,
+                                onClick = {
+                                    when {
+                                        currentAccount == null -> toAccounts()
+                                        activeVersion == null -> toDownload()
+                                        else -> onQuickPlayServer(activeVersion, server.address)
+                                    }
+                                },
+                                onRemove = {
+                                    val updated = NsFavoriteServers.removeServer(favoriteServers, server.address)
+                                    LauncherSettings.favoriteServers.save(NsFavoriteServers.encodeServers(updated))
+                                    serverRefreshTick++
+                                }
                             )
                         }
                     }
@@ -433,9 +634,6 @@ fun LauncherScreen(
                     color = NsPalette.TextMuted
                 )
 
-                val powerProfile = remember(configRefreshTick) {
-                    LauncherSettings.powerProfile.getValue()
-                }
                 val ramEffective = remember(activeVersion, configRefreshTick) {
                     val globalMb = GameSettings.ramAllocation.getOrMin()
                     val overrideMb = activeVersion?.getVersionConfig()?.ramAllocation?.takeIf { it >= 256 }
@@ -517,7 +715,7 @@ fun LauncherScreen(
                     color = NsPalette.Accent,
                     modifier = Modifier
                         .fillMaxWidth()
-                        .heightIn(min = 78.dp)
+                        .heightIn(min = 74.dp)
                         .clickable {
                             when (val action = NsPlayHubState.resolvePlayAction(
                                 hasAccount = currentAccount != null,
@@ -539,7 +737,7 @@ fun LauncherScreen(
                     Column(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(horizontal = 18.dp, vertical = 14.dp),
+                            .padding(horizontal = 18.dp, vertical = 13.dp),
                         verticalArrangement = Arrangement.Center,
                         horizontalAlignment = Alignment.CenterHorizontally
                     ) {
@@ -554,7 +752,7 @@ fun LauncherScreen(
                                 ),
                                 contentDescription = playLabel,
                                 tint = NsPalette.OnAccent,
-                                modifier = Modifier.size(26.dp)
+                                modifier = Modifier.size(25.dp)
                             )
                             Text(
                                 text = playLabel,
@@ -574,7 +772,7 @@ fun LauncherScreen(
                             overflow = TextOverflow.Ellipsis
                         )
                         if (runningCount > 0) {
-                            Spacer(modifier = Modifier.height(8.dp))
+                            Spacer(modifier = Modifier.height(7.dp))
                             LinearProgressIndicator(
                                 modifier = Modifier
                                     .fillMaxWidth(0.55f)
@@ -620,6 +818,46 @@ fun LauncherScreen(
         }
     }
 
+    if (showAddServerDialog) {
+        AddFavoriteServerDialog(
+            onDismiss = { showAddServerDialog = false },
+            onAdd = { name, address ->
+                val updated = NsFavoriteServers.addServer(favoriteServers, name, address)
+                LauncherSettings.favoriteServers.save(NsFavoriteServers.encodeServers(updated))
+                serverRefreshTick++
+                showAddServerDialog = false
+            }
+        )
+    }
+
+    fpsInstallResult?.let { result ->
+        val summary = buildString {
+            if (result.installed.isNotEmpty()) appendLine("Installed: ${result.installed.joinToString(", ")}")
+            if (result.skipped.isNotEmpty()) appendLine("Already present: ${result.skipped.joinToString(", ")}")
+            if (result.unavailable.isNotEmpty()) appendLine("Unavailable for this MC version: ${result.unavailable.joinToString(", ")}")
+            if (result.failed.isNotEmpty()) appendLine("Failed: ${result.failed.joinToString(", ")}")
+        }.trim().ifEmpty { "No changes made." }
+        AlertDialog(
+            onDismissRequest = { fpsInstallResult = null },
+            containerColor = NsPalette.Card,
+            titleContentColor = NsPalette.TextPrimary,
+            textContentColor = NsPalette.TextSecondary,
+            title = { Text("FPS Mods Preset") },
+            text = { Text(summary) },
+            confirmButton = {
+                Button(
+                    onClick = { fpsInstallResult = null },
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = NsPalette.Accent,
+                        contentColor = NsPalette.OnAccent
+                    )
+                ) {
+                    Text("Done")
+                }
+            }
+        )
+    }
+
     missingJreMessage?.let { msg ->
         AlertDialog(
             onDismissRequest = { missingJreMessage = null },
@@ -652,10 +890,110 @@ fun LauncherScreen(
 }
 
 @Composable
-private fun InstanceActionChip(
+private fun DeviceMonitorStrip(
+    snapshot: DeviceSnapshot,
+    currentProfile: PowerProfile,
+    onOpenStorage: () -> Unit,
+    onApplySuggestedProfile: (PowerProfile) -> Unit
+) {
+    val isLowBat = !snapshot.isCharging && snapshot.batteryPct in 1..NsDeviceMonitor.LOW_BATTERY_PCT
+    val isWarm = snapshot.tempCelsius >= NsDeviceMonitor.WARM_TEMP_CELSIUS
+    val isLowStorage = snapshot.totalStorageBytes > 0L &&
+        snapshot.freeStorageBytes < NsStorageEngine.LOW_STORAGE_THRESHOLD_BYTES
+    val suggested = NsDeviceMonitor.suggestProfileSwitch(
+        batteryPct = snapshot.batteryPct,
+        isCharging = snapshot.isCharging,
+        tempCelsius = snapshot.tempCelsius,
+        currentProfile = currentProfile
+    )
+
+    Surface(
+        shape = RoundedCornerShape(10.dp),
+        color = NsPalette.NavBar,
+        border = BorderStroke(1.dp, NsPalette.Border),
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 12.dp, vertical = 5.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            Row(
+                modifier = Modifier
+                    .weight(1f)
+                    .horizontalScroll(rememberScrollState()),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(14.dp)
+            ) {
+                val batText = if (snapshot.batteryPct >= 0) {
+                    if (snapshot.isCharging) "CHG ${snapshot.batteryPct}%" else "BAT ${snapshot.batteryPct}%"
+                } else "BAT --"
+                MonitorMetric(
+                    label = batText,
+                    color = if (isLowBat) NsPalette.Warning else NsPalette.TextSecondary
+                )
+                if (snapshot.tempCelsius > 0f) {
+                    MonitorMetric(
+                        label = String.format(Locale.US, "%.1f°C", snapshot.tempCelsius),
+                        color = if (isWarm) NsPalette.Error else NsPalette.TextSecondary
+                    )
+                }
+                MonitorMetric(
+                    label = "RAM ${NsRuntimeHelper.formatRamMb(snapshot.freeRamMb)} free",
+                    color = NsPalette.TextSecondary
+                )
+                Row(
+                    modifier = Modifier.clickable(onClick = onOpenStorage),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
+                    MonitorMetric(
+                        label = "STOR ${NsStorageEngine.formatStorageBytes(snapshot.freeStorageBytes)} free",
+                        color = if (isLowStorage) NsPalette.Warning else NsPalette.TextSecondary
+                    )
+                }
+            }
+
+            if (suggested != null) {
+                Surface(
+                    shape = RoundedCornerShape(7.dp),
+                    color = NsPalette.Elevated,
+                    border = BorderStroke(1.dp, NsPalette.BorderStrong),
+                    modifier = Modifier.clickable { onApplySuggestedProfile(suggested) }
+                ) {
+                    Text(
+                        text = "Use ${suggested.shortLabel}",
+                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp),
+                        style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
+                        color = NsPalette.TextPrimary,
+                        maxLines = 1
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun MonitorMetric(
     label: String,
-    @DrawableRes icon: Int,
-    onClick: () -> Unit
+    color: Color
+) {
+    Text(
+        text = label,
+        style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Medium),
+        color = color,
+        maxLines = 1
+    )
+}
+
+@Composable
+private fun QuickServerChip(
+    server: FavoriteServer,
+    onClick: () -> Unit,
+    onRemove: () -> Unit
 ) {
     Surface(
         shape = RoundedCornerShape(9.dp),
@@ -664,20 +1002,134 @@ private fun InstanceActionChip(
         modifier = Modifier.clickable(onClick = onClick)
     ) {
         Row(
-            modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+            modifier = Modifier.padding(start = 9.dp, end = 4.dp, top = 4.dp, bottom = 4.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(5.dp)
+        ) {
+            Icon(
+                painter = painterResource(R.drawable.ic_dns_outlined),
+                contentDescription = null,
+                tint = NsPalette.Ready,
+                modifier = Modifier.size(13.dp)
+            )
+            Text(
+                text = server.name,
+                modifier = Modifier.weight(1f, fill = false),
+                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Medium),
+                color = NsPalette.TextPrimary,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+            Box(
+                modifier = Modifier
+                    .size(22.dp)
+                    .clip(CircleShape)
+                    .clickable(onClick = onRemove),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(
+                    painter = painterResource(R.drawable.ic_close),
+                    contentDescription = "Remove ${server.name}",
+                    tint = NsPalette.TextMuted,
+                    modifier = Modifier.size(14.dp)
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun AddFavoriteServerDialog(
+    onDismiss: () -> Unit,
+    onAdd: (String, String) -> Unit
+) {
+    var name by remember { mutableStateOf("") }
+    var address by remember { mutableStateOf("") }
+    val fieldColors = OutlinedTextFieldDefaults.colors(
+        focusedBorderColor = NsPalette.Accent,
+        unfocusedBorderColor = NsPalette.BorderStrong,
+        focusedTextColor = NsPalette.TextPrimary,
+        unfocusedTextColor = NsPalette.TextPrimary,
+        focusedLabelColor = NsPalette.TextPrimary,
+        unfocusedLabelColor = NsPalette.TextSecondary,
+        cursorColor = NsPalette.Accent
+    )
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        containerColor = NsPalette.Card,
+        titleContentColor = NsPalette.TextPrimary,
+        textContentColor = NsPalette.TextSecondary,
+        title = { Text("Add Favorite Server") },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                OutlinedTextField(
+                    value = name,
+                    onValueChange = { name = it },
+                    label = { Text("Label (optional)") },
+                    singleLine = true,
+                    colors = fieldColors,
+                    modifier = Modifier.fillMaxWidth()
+                )
+                OutlinedTextField(
+                    value = address,
+                    onValueChange = { address = it },
+                    label = { Text("Server address (host or host:port)") },
+                    singleLine = true,
+                    colors = fieldColors,
+                    modifier = Modifier.fillMaxWidth()
+                )
+            }
+        },
+        confirmButton = {
+            Button(
+                onClick = { onAdd(name, address) },
+                enabled = address.isNotBlank(),
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = NsPalette.Accent,
+                    contentColor = NsPalette.OnAccent
+                )
+            ) {
+                Text("Save")
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) {
+                Text("Cancel", color = NsPalette.TextSecondary)
+            }
+        }
+    )
+}
+
+@Composable
+private fun InstanceActionChip(
+    label: String,
+    @DrawableRes icon: Int,
+    enabled: Boolean = true,
+    onClick: () -> Unit
+) {
+    val contentColor = if (enabled) NsPalette.TextPrimary else NsPalette.TextMuted
+    Surface(
+        shape = RoundedCornerShape(9.dp),
+        color = NsPalette.Pill,
+        border = BorderStroke(1.dp, NsPalette.Border),
+        modifier = Modifier.clickable(enabled = enabled, onClick = onClick)
+    ) {
+        Row(
+            modifier = Modifier.padding(horizontal = 9.dp, vertical = 5.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(5.dp)
         ) {
             Icon(
                 painter = painterResource(icon),
                 contentDescription = label,
-                tint = NsPalette.TextPrimary,
+                tint = contentColor,
                 modifier = Modifier.size(14.dp)
             )
             Text(
                 text = label,
                 style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Medium),
-                color = NsPalette.TextPrimary,
+                color = contentColor,
                 maxLines = 1
             )
         }

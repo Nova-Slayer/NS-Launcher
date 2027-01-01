@@ -257,4 +257,122 @@ class NsLauncherConfigTest {
         assertEquals("2.5 GB", NsRuntimeHelper.formatRamMb(2560))
         assertEquals("1000 MB", NsRuntimeHelper.formatRamMb(1000))
     }
+
+    @Test
+    fun storageEngine_formatStorageBytes_formatsUnitsCleanly() {
+        assertEquals("0 B", NsStorageEngine.formatStorageBytes(0L))
+        assertEquals("512 B", NsStorageEngine.formatStorageBytes(512L))
+        assertEquals("2 KB", NsStorageEngine.formatStorageBytes(2048L))
+        assertEquals("1.5 MB", NsStorageEngine.formatStorageBytes(1536L * 1024L))
+        assertEquals("2.00 GB", NsStorageEngine.formatStorageBytes(2L * 1024L * 1024L * 1024L))
+    }
+
+    @Test
+    fun storageEngine_shouldAutoClean_respectsThresholdAndToggles() {
+        val belowThreshold = NsStorageEngine.LOW_STORAGE_THRESHOLD_BYTES - 1L
+        val aboveThreshold = NsStorageEngine.LOW_STORAGE_THRESHOLD_BYTES + 1L
+        assertTrue(NsStorageEngine.shouldAutoClean(belowThreshold, autoCleanEnabled = true, autoCleanOnStartup = false))
+        assertFalse(NsStorageEngine.shouldAutoClean(belowThreshold, autoCleanEnabled = false, autoCleanOnStartup = false))
+        assertFalse(NsStorageEngine.shouldAutoClean(aboveThreshold, autoCleanEnabled = true, autoCleanOnStartup = false))
+        assertTrue(NsStorageEngine.shouldAutoClean(aboveThreshold, autoCleanEnabled = false, autoCleanOnStartup = true))
+    }
+
+    @Test
+    fun storageEngine_safeClearCachesAndOldLogs_preservesWorldsModsAndFreshLogs() {
+        val tempRoot = java.nio.file.Files.createTempDirectory("ns_storage_test").toFile()
+        try {
+            val cacheDir = java.io.File(tempRoot, "cache").apply { mkdirs() }
+            val logDir = java.io.File(tempRoot, "logs").apply { mkdirs() }
+            val savesDir = java.io.File(tempRoot, "saves/world1").apply { mkdirs() }
+            val modsDir = java.io.File(tempRoot, "mods").apply { mkdirs() }
+
+            val now = 1_700_000_000_000L
+            val staleCache = java.io.File(cacheDir, "tmp.bin").apply { writeBytes(ByteArray(128)) }
+            val oldLog = java.io.File(logDir, "old.log").apply {
+                writeBytes(ByteArray(64))
+                setLastModified(now - 10L * NsStorageEngine.MILLIS_PER_DAY)
+            }
+            val freshLog = java.io.File(logDir, "latest.log").apply {
+                writeBytes(ByteArray(32))
+                setLastModified(now - 1L * NsStorageEngine.MILLIS_PER_DAY)
+            }
+            val worldFile = java.io.File(savesDir, "level.dat").apply { writeBytes(ByteArray(256)) }
+            val modFile = java.io.File(modsDir, "sodium.jar").apply { writeBytes(ByteArray(512)) }
+
+            val freed = NsStorageEngine.safeClearCachesAndOldLogs(
+                cacheDirs = listOf(cacheDir),
+                logDirs = listOf(logDir),
+                maxLogAgeDays = 7,
+                nowMillis = now
+            )
+
+            assertEquals(192L, freed)
+            assertFalse(staleCache.exists())
+            assertFalse(oldLog.exists())
+            assertTrue(cacheDir.exists())
+            assertTrue(freshLog.exists())
+            assertTrue(worldFile.exists())
+            assertTrue(modFile.exists())
+        } finally {
+            tempRoot.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun storageEngine_computeUnusedRuntimes_flagsUnusedCorrectly() {
+        val result = NsStorageEngine.computeUnusedRuntimes(
+            installed = listOf("Internal-8" to 8, "Internal-17" to 17, "Internal-21" to 21, "Custom-25" to 25),
+            versionOverrides = listOf("Internal-17"),
+            requiredMajors = listOf(21),
+            globalDefaultRuntime = "",
+            sizeProvider = { 100L }
+        )
+        val byName = result.associateBy { it.name }
+        assertTrue(byName["Internal-17"]!!.isUsed)
+        assertTrue(byName["Internal-21"]!!.isUsed)
+        assertFalse(byName["Internal-8"]!!.isUsed)
+        assertTrue(byName["Internal-8"]!!.isBundled)
+        assertFalse(byName["Custom-25"]!!.isUsed)
+        assertFalse(byName["Custom-25"]!!.isBundled)
+    }
+
+    @Test
+    fun deviceMonitor_recommendsSaverWhenWarmOrLowBattery() {
+        assertEquals(PowerProfile.SAVER, NsDeviceMonitor.recommendPowerProfile(80, isCharging = true, tempCelsius = 40.0f))
+        assertEquals(PowerProfile.SAVER, NsDeviceMonitor.recommendPowerProfile(20, isCharging = false, tempCelsius = 33.0f))
+        assertEquals(PowerProfile.BALANCED, NsDeviceMonitor.recommendPowerProfile(20, isCharging = true, tempCelsius = 33.0f))
+        assertEquals(PowerProfile.BALANCED, NsDeviceMonitor.recommendPowerProfile(75, isCharging = false, tempCelsius = 34.0f))
+        assertEquals(PowerProfile.SAVER, NsDeviceMonitor.suggestProfileSwitch(15, isCharging = false, tempCelsius = 32f, currentProfile = PowerProfile.BALANCED))
+        assertNull(NsDeviceMonitor.suggestProfileSwitch(15, isCharging = false, tempCelsius = 32f, currentProfile = PowerProfile.SAVER))
+        assertEquals(PowerProfile.BALANCED, NsDeviceMonitor.suggestProfileSwitch(90, isCharging = true, tempCelsius = 32f, currentProfile = PowerProfile.SAVER))
+    }
+
+    @Test
+    fun favoriteServers_addParseDedupeAndRemove() {
+        val added = NsFavoriteServers.addServer(emptyList(), "Hypixel", "mc.hypixel.net")
+        val deduped = NsFavoriteServers.addServer(added, "Dup", "MC.HYPIXEL.NET")
+        val withDefaultName = NsFavoriteServers.addServer(deduped, "  ", "play.example.com:25565")
+        val encoded = NsFavoriteServers.encodeServers(withDefaultName)
+        val parsed = NsFavoriteServers.parseServers(encoded)
+        assertEquals(2, parsed.size)
+        assertEquals("Hypixel", parsed[0].name)
+        assertEquals("play.example.com:25565", parsed[1].name)
+        assertTrue(NsFavoriteServers.parseServers("{bad json").isEmpty())
+        val removed = NsFavoriteServers.removeServer(parsed, "mc.hypixel.net")
+        assertEquals(1, removed.size)
+        assertEquals("play.example.com:25565", removed[0].address)
+    }
+
+    @Test
+    fun modpackPreset_resolvesLoadersAndDetectsInstalledSlugs() {
+        assertEquals("fabric", NsModpackPreset.resolveLoaderSlug(com.movtery.zalithlauncher.game.addons.modloader.ModLoader.FABRIC))
+        assertEquals("quilt", NsModpackPreset.resolveLoaderSlug(com.movtery.zalithlauncher.game.addons.modloader.ModLoader.QUILT))
+        assertNull(NsModpackPreset.resolveLoaderSlug(com.movtery.zalithlauncher.game.addons.modloader.ModLoader.FORGE))
+        assertTrue(NsModpackPreset.isModSlugAlreadyInstalled(listOf("ferritecore-7.0.0-fabric.jar"), "ferrite-core"))
+        assertTrue(NsModpackPreset.isModSlugAlreadyInstalled(listOf("Sodium-fabric-0.6.0.jar.disabled"), "sodium"))
+        assertTrue(NsModpackPreset.isModSlugAlreadyInstalled(listOf("lithium-fabric-mc1.21.1-0.13.0.jar"), "lithium"))
+        assertFalse(NsModpackPreset.isModSlugAlreadyInstalled(listOf("sodium-extra-0.6.0.jar"), "sodium"))
+        assertFalse(NsModpackPreset.isModSlugAlreadyInstalled(listOf("sodium-options-api-1.0.0.jar"), "sodium"))
+        assertFalse(NsModpackPreset.isModSlugAlreadyInstalled(listOf("iris-1.8.0.jar"), "sodium"))
+    }
 }

@@ -64,3 +64,6 @@
 
 # SoraEditor language-textmate
 -keep class org.jcodings.** { *; }
+
+# NS Launcher persisted models
+-keep class com.movtery.zalithlauncher.nslauncher.FavoriteServer { *; }

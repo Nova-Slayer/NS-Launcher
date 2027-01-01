@@ -137,4 +137,13 @@ object LauncherSettings : SettingsRegistry() {
 
     /** NS Launcher battery-to-performance tuning profile */
     val powerProfile = enumSetting("nsPowerProfile", PowerProfile.BALANCED)
+
+    /** NS Launcher smart storage: auto-clear caches and old logs when free space < 1.5 GB */
+    val autoCleanStorage = boolSetting("nsAutoCleanStorage", true)
+
+    /** NS Launcher smart storage: auto-clear temp caches on launcher startup */
+    val autoCleanOnStartup = boolSetting("nsAutoCleanOnStartup", false)
+
+    /** NS Launcher Quick Server Join favorites serialized as JSON */
+    val favoriteServers = stringSetting("nsFavoriteServers", "[]")
 }

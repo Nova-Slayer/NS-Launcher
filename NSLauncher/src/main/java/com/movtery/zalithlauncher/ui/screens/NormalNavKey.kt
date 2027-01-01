@@ -40,6 +40,10 @@ sealed interface NormalNavKey : TitledNavKey {
     @Serializable data object MoreHub : NormalNavKey {
         @Contextual override val title: AndroidStringText = androidText(R.string.generic_main_menu)
     }
+    /** NS Launcher Smart Storage Manager screen */
+    @Serializable data object StorageManager : NormalNavKey {
+        @Contextual override val title: AndroidStringText = androidText("Storage Manager")
+    }
     /** 账号管理嵌套子屏幕 */
     @Serializable
     sealed interface AccountManager : NormalNavKey {

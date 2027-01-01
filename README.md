@@ -6,8 +6,16 @@ A lightweight, battery-conscious **Minecraft: Java Edition** launcher for Androi
 
 > NS Launcher is an unofficial modified derivative of [ZalithLauncher2](https://github.com/ZalithLauncher/ZalithLauncher2) and [PojavLauncher](https://github.com/PojavLauncherTeam/PojavLauncher). It is not affiliated with or endorsed by upstream teams.
 
-## Highlights (v1.1.0)
+## Highlights (v1.2.0)
 
+- **Smart Storage System (`More → Storage Manager`):**
+  - Live device free-space meter, low-storage warnings (`< 1.5 GB` warn, `< 500 MB` pre-launch guard), and launcher breakdown (Instances, Mods & Worlds, Java Runtimes, Caches, Logs).
+  - **1-Tap Safe Clean** (clears temp/download/image caches & old logs while protecting worlds, mods, configs & accounts), **Unused Asset Cleanup** (`GameAssetCleaner`), and **Crash Log Cleaner**.
+  - Auto-clean toggles (on low storage or on startup), per-instance size view with `Folder` + `Logs` actions, and unused Java runtime detection.
+- **Play Hub Upgrades:**
+  - **Live Device Monitor Strip**: battery %, temperature °C, free RAM, and free storage (resumed-only polling for zero background drain), plus smart Power Mode switch suggestion when warm or low battery.
+  - **Quick Server Join**: pin favorite servers directly on the Play Hub for 1-tap launch.
+  - **1-Tap FPS Mods Preset**: installs **Sodium + Lithium + FerriteCore + EntityCulling** on Fabric/Quilt instances via public Modrinth v2 API.
 - **Matte Obsidian & Chalk UI (`sensorLandscape`):**
   - Calm, zero-neon dark theme (`#09090B` obsidian canvas, `#17171A` matte cards, `#2A2A30` hairline borders, `#F4F4F5` chalk primary button) with safe cutout/gesture-bar insets.
   - Slim 48dp bottom navigation bar (**Play · Instances · Download · More**), 2-column scrollable **Play Hub**, adaptive **More Hub**, and compact **Back + Home** header on all sub-screens.
@@ -25,7 +33,7 @@ A lightweight, battery-conscious **Minecraft: Java Edition** launcher for Androi
 1. Optional secret under **Settings → Secrets and variables → Actions**:
    - `CURSEFORGE_API_KEY` (already configured for official builds)
    - Optional release signing secrets: `NS_KEYSTORE_BASE64`, `KEY_ALIAS`, `STORE_PASSWORD`, `KEY_PASSWORD`
-2. Workflow **Build NS Launcher (arm64-v8a)** runs on push to `main` (or manually via **Actions → Run workflow**) and outputs `NSLauncher-1.1.0-arm64-v8a.apk`.
+2. Workflow **Build NS Launcher (arm64-v8a)** runs on push to `main` (or manually via **Actions → Run workflow**) and outputs `NSLauncher-1.2.0-arm64-v8a.apk`.
 
 ## License & Attribution
 

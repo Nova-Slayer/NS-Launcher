@@ -14,7 +14,14 @@ NS Launcher is an unofficial modified derivative of:
 
 Licensed under GNU GPL-3.0. See LICENSE for the full license text.
 
-Key modifications in NS Launcher v1.1.0:
+Key modifications in NS Launcher v1.2.0:
+- Added Smart Storage Manager (dashboard breakdown, 1-tap safe cleaner,
+  unused asset cleanup hook, crash log cleaner, auto-clean rules on startup/low
+  storage, pre-launch storage guard, per-instance size & log controls, unused
+  Java runtime detection).
+- Added Play Hub live Battery/Temp/RAM/Storage monitor strip with resumed-only
+  polling and smart Power Mode suggestion, Quick Server Join favorites, and
+  1-tap Fabric/Quilt FPS Mods preset via public Modrinth v2 API.
 - Renamed app module to NSLauncher/; removed unused upstream README/agent files.
 - Matte Obsidian & Chalk non-neon UI with cutout/gesture-bar safe insets,
   scrollable landscape sheets, adaptive More Hub, and Back + Home headers.

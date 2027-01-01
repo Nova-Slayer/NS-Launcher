@@ -97,6 +97,7 @@ import com.movtery.zalithlauncher.ui.screens.content.LogViewScreen
 import com.movtery.zalithlauncher.ui.screens.content.MoreHubScreen
 import com.movtery.zalithlauncher.ui.screens.content.MultiplayerScreen
 import com.movtery.zalithlauncher.ui.screens.content.SettingsScreen
+import com.movtery.zalithlauncher.ui.screens.content.StorageManagerScreen
 import com.movtery.zalithlauncher.ui.screens.content.VersionExportScreen
 import com.movtery.zalithlauncher.ui.screens.content.VersionSettingsScreen
 import com.movtery.zalithlauncher.ui.screens.content.VersionsManageScreen
@@ -518,11 +519,17 @@ private fun NavigationUI(
                         onOpenFileManager = { path ->
                             eventViewModel.sendEvent(EventViewModel.Event.OpenFileManager(rootPath = path))
                         },
-                        onOpenJavaManager = { openSettingsAt(NormalNavKey.Settings.JavaManager) }
+                        onOpenJavaManager = { openSettingsAt(NormalNavKey.Settings.JavaManager) },
+                        onOpenStorage = {
+                            screenBackStackModel.mainScreen.navigateTo(NormalNavKey.StorageManager)
+                        }
                     )
                 }
                 entry<NormalNavKey.MoreHub> {
                     MoreHubScreen(
+                        onOpenStorage = {
+                            screenBackStackModel.mainScreen.navigateTo(NormalNavKey.StorageManager)
+                        },
                         onOpenAccounts = {
                             screenBackStackModel.mainScreen.navigateTo(
                                 screenKey = NestedNavKey.AccountManager(FirstLoginMenu.NONE),
@@ -549,6 +556,14 @@ private fun NavigationUI(
                             )
                         },
                         onOpenAbout = { openSettingsAt(NormalNavKey.Settings.AboutInfo) }
+                    )
+                }
+                entry<NormalNavKey.StorageManager> {
+                    StorageManagerScreen(
+                        onOpenFileManager = { path ->
+                            eventViewModel.sendEvent(EventViewModel.Event.OpenFileManager(rootPath = path))
+                        },
+                        onOpenJavaManager = { openSettingsAt(NormalNavKey.Settings.JavaManager) }
                     )
                 }
                 entry<NestedNavKey.Settings> { key ->

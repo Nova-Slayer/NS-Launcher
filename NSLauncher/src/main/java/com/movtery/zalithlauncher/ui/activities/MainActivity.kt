@@ -229,6 +229,40 @@ class MainActivity : BaseAppCompatActivity() {
         //初始化通知管理（创建渠道）
         NotificationManager.initManager(this)
 
+        // NS Launcher Smart Storage: background auto-clean on startup or low storage (< 1.5 GB)
+        lifecycleScope.launch(Dispatchers.IO) {
+            runCatching {
+                val storage = com.movtery.zalithlauncher.nslauncher.NsStorageEngine.readDeviceStorage(
+                    PathManager.DIR_FILES_EXTERNAL
+                )
+                val shouldClean = com.movtery.zalithlauncher.nslauncher.NsStorageEngine.shouldAutoClean(
+                    freeBytes = storage.freeBytes,
+                    autoCleanEnabled = LauncherSettings.autoCleanStorage.getValue(),
+                    autoCleanOnStartup = LauncherSettings.autoCleanOnStartup.getValue()
+                )
+                if (shouldClean) {
+                    val freed = com.movtery.zalithlauncher.nslauncher.NsStorageEngine.safeClearCachesAndOldLogs(
+                        cacheDirs = com.movtery.zalithlauncher.nslauncher.NsStorageEngine.launcherCacheDirs(),
+                        logDirs = com.movtery.zalithlauncher.nslauncher.NsStorageEngine.allLogDirs(
+                            this@MainActivity,
+                            VersionsManager.versions.value
+                        ),
+                        maxLogAgeDays = LauncherSettings.launcherLogRetentionDays.getValue()
+                    )
+                    if (freed > 0L) {
+                        val sizeText = com.movtery.zalithlauncher.nslauncher.NsStorageEngine.formatStorageBytes(freed)
+                        withContext(Dispatchers.Main) {
+                            Toast.makeText(
+                                this@MainActivity,
+                                "NS Auto-Clean freed $sizeText",
+                                Toast.LENGTH_SHORT
+                            ).show()
+                        }
+                    }
+                }
+            }
+        }
+
         // Update checker disabled in NS Launcher v1.0.0 (no upstream Zalith-Info polling)
 
         // Sponsorship popup fetch disabled in NS Launcher v1.0.0

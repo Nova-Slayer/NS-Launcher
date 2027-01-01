@@ -229,6 +229,24 @@ class GameLaunchFlow(scope: CoroutineScope) {
                 title = androidText(R.string.launch_check_environment),
                 dispatcher = Dispatchers.IO
             ) { task ->
+                // NS Launcher Smart Storage pre-launch check
+                val storageInfo = com.movtery.zalithlauncher.nslauncher.NsStorageEngine.readDeviceStorage(version.getGameDir())
+                if (storageInfo.isLowStorage && com.movtery.zalithlauncher.setting.LauncherSettings.autoCleanStorage.getValue()) {
+                    com.movtery.zalithlauncher.nslauncher.NsStorageEngine.safeClearCachesAndOldLogs(
+                        cacheDirs = com.movtery.zalithlauncher.nslauncher.NsStorageEngine.launcherCacheDirs(),
+                        logDirs = com.movtery.zalithlauncher.nslauncher.NsStorageEngine.allLogDirs(
+                            context,
+                            com.movtery.zalithlauncher.game.version.installed.VersionsManager.versions.value
+                        ),
+                        maxLogAgeDays = com.movtery.zalithlauncher.setting.LauncherSettings.launcherLogRetentionDays.getValue()
+                    )
+                }
+                val afterCleanStorage = com.movtery.zalithlauncher.nslauncher.NsStorageEngine.readDeviceStorage(version.getGameDir())
+                if (afterCleanStorage.isCriticalStorage) {
+                    val freeLabel = com.movtery.zalithlauncher.nslauncher.NsStorageEngine.formatStorageBytes(afterCleanStorage.freeBytes)
+                    throw IllegalStateException("Critically low storage ($freeLabel free). Open More → Storage Manager to free space before launching.")
+                }
+
                 val patchedManifest = checkMods(version)
                 checkRendererSupport(
                     version = version,
