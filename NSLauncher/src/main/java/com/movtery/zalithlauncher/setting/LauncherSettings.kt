@@ -146,4 +146,7 @@ object LauncherSettings : SettingsRegistry() {
 
     /** NS Launcher Quick Server Join favorites serialized as JSON */
     val favoriteServers = stringSetting("nsFavoriteServers", "[]")
+
+    /** NS Launcher subtle flowing ambient gradient mesh (battery-friendly, paused off-screen) */
+    val ambientMesh = boolSetting("nsAmbientMesh", true)
 }

@@ -31,7 +31,7 @@ A fast, ultra-lightweight, battery-conscious **Minecraft: Java Edition** launche
 
 ---
 
-## Key Features (`v1.5.3`)
+## Key Features (`v1.5.4`)
 
 ### Performance, Battery & Zero-Guesswork Tools (`NS Tools`)
 - **Smart Crash Doctor:** Parses the newest crash log locally and diagnoses wrong Java version, `OutOfMemoryError`, missing dependencies (e.g., `fabric-api`), mod conflicts, OpenGL/shader crashes, and low storage — with **1-tap fix buttons**.
@@ -48,7 +48,7 @@ A fast, ultra-lightweight, battery-conscious **Minecraft: Java Edition** launche
 - **Per-Instance Size View** & **Unused Java Runtime Detection**.
 
 ### Lean, Fluid Everyday Experience
-- **Zero-FBO Fluid UI (`sensorLandscape`):** Zero-overflow Play Hub, GPU-only gliding bottom-nav pill (no text-weight reflow), crisp directional tab transitions (`sizeTransform = null`), removed offscreen scroll/marquee FBO passes for smooth scrolling, and **64 MB** image cache cap.
+- **Zero-FBO Fluid UI (`sensorLandscape`):** Zero-overflow Play Hub, liquid squash/stretch bottom-nav pill, crisp directional tab transitions (`sizeTransform = null`), **Symbol Morph** (`▶↔❚❚`, `Copy↔Check`, `+↔×`), **Morphing Task Pill → Panel**, subtle toggleable **Ambient Gradient Mesh** (obsidian/moss/earth/slate, pauses off-screen), removed offscreen scroll/marquee FBO passes, and **64 MB** image cache cap.
 - **Quick Server Join + Live Ping:** Pin up to 12 servers with on-resume online dot and `ms` latency.
 - **1-Tap FPS Mods Preset:** Installs **Sodium + Lithium + FerriteCore + EntityCulling** on Fabric/Quilt instances via public Modrinth v2 API.
 - **Lean Renderer Lineup:** **GL4ES**, **MobileGlues**, and **LTW (Lightweight)** (removed Krypton Wrapper / NG-GL4ES, saving ~8.9 MB) + **System Vulkan (Battery & Thermal)** default & **Turnip 24.3.4 (Adreno)**.
@@ -62,7 +62,7 @@ A fast, ultra-lightweight, battery-conscious **Minecraft: Java Edition** launche
 1. Optional GitHub Actions secrets:
    - `CURSEFORGE_API_KEY` (configured for official builds)
    - Release signing: `NS_KEYSTORE_BASE64`, `KEY_ALIAS`, `STORE_PASSWORD`, `KEY_PASSWORD`
-2. Trigger **Build NS Launcher (arm64-v8a)** on push/tag to build `NSLauncher-1.5.3-arm64-v8a.apk`.
+2. Trigger **Build NS Launcher (arm64-v8a)** on push/tag to build `NSLauncher-1.5.4-arm64-v8a.apk`.
 
 ---
 

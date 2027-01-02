@@ -98,6 +98,8 @@ import com.movtery.zalithlauncher.setting.RendererSettings
 import com.movtery.zalithlauncher.setting.enums.ResolutionRule
 import com.movtery.zalithlauncher.setting.unit.getOrMin
 import com.movtery.zalithlauncher.ui.androidText
+import com.movtery.zalithlauncher.ui.components.NsMorphPlayPauseIcon
+import com.movtery.zalithlauncher.ui.components.NsMorphPlusCloseIcon
 import com.movtery.zalithlauncher.ui.guide.GuideKeys
 import com.movtery.zalithlauncher.ui.screens.NestedNavKey
 import com.movtery.zalithlauncher.ui.screens.NormalNavKey
@@ -617,9 +619,8 @@ fun LauncherScreen(
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(2.dp)
                         ) {
-                            Icon(
-                                painter = painterResource(R.drawable.ic_add),
-                                contentDescription = "Add Server",
+                            NsMorphPlusCloseIcon(
+                                isOpen = showAddServerDialog,
                                 tint = NsPalette.TextPrimary,
                                 modifier = Modifier.size(11.dp)
                             )
@@ -835,15 +836,20 @@ fun LauncherScreen(
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(7.dp)
                         ) {
-                            Icon(
-                                painter = painterResource(
-                                    if (currentAccount != null && activeVersion != null) R.drawable.ic_play_arrow_filled
-                                    else R.drawable.ic_arrow_right_rounded
-                                ),
-                                contentDescription = playLabel,
-                                tint = NsPalette.OnAccent,
-                                modifier = Modifier.size(22.dp)
-                            )
+                            if (currentAccount != null && activeVersion != null) {
+                                NsMorphPlayPauseIcon(
+                                    showPause = runningCount > 0,
+                                    tint = NsPalette.OnAccent,
+                                    modifier = Modifier.size(22.dp)
+                                )
+                            } else {
+                                Icon(
+                                    painter = painterResource(R.drawable.ic_arrow_right_rounded),
+                                    contentDescription = playLabel,
+                                    tint = NsPalette.OnAccent,
+                                    modifier = Modifier.size(22.dp)
+                                )
+                            }
                             Text(
                                 text = playLabel,
                                 style = MaterialTheme.typography.titleMedium.copy(

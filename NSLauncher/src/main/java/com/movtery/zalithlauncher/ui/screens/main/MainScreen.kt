@@ -21,16 +21,27 @@ package com.movtery.zalithlauncher.ui.screens.main
 
 import androidx.activity.compose.LocalOnBackPressedDispatcherOwner
 import androidx.annotation.DrawableRes
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.ContentTransform
+import androidx.compose.animation.SizeTransform
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -54,10 +65,8 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -87,8 +96,11 @@ import com.movtery.zalithlauncher.coroutine.TaskSystem
 import com.movtery.zalithlauncher.game.version.installed.Version
 import com.movtery.zalithlauncher.game.version.installed.VersionsManager
 import com.movtery.zalithlauncher.path.PathManager
+import com.movtery.zalithlauncher.setting.LauncherSettings
 import com.movtery.zalithlauncher.ui.AndroidStringText
 import com.movtery.zalithlauncher.ui.androidText
+import com.movtery.zalithlauncher.ui.components.NsAmbientMeshBackground
+import com.movtery.zalithlauncher.ui.components.NsMorphPlusCloseIcon
 import com.movtery.zalithlauncher.ui.screens.BackStackNavKey
 import com.movtery.zalithlauncher.ui.screens.NavStateHost
 import com.movtery.zalithlauncher.ui.screens.NestedNavDisplay
@@ -183,131 +195,107 @@ fun MainScreen(
         mainScreenKey is NormalNavKey.License
     val showCompactHeader = currentTab == null
 
+    val ambientMeshEnabled = LauncherSettings.ambientMesh.state
+
     Surface(
         modifier = Modifier.fillMaxSize(),
         color = NsPalette.Canvas,
         contentColor = NsPalette.TextPrimary
     ) {
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .safeDrawingPadding()
-        ) {
-            // Compact sub-screen header on every non-root screen (always has Back + Home)
-            if (showCompactHeader) {
-                SubScreenHeader(
-                    mainScreenKey = mainScreenKey,
-                    onBackClick = { onBack(screenBackStackModel.mainScreen.backStack) },
-                    onHomeClick = toMainScreen
-                )
-            }
+        Box(modifier = Modifier.fillMaxSize()) {
+            // Subtle zero-FBO flowing ambient gradient mesh (pauses automatically off-screen)
+            NsAmbientMeshBackground(
+                enabled = ambientMeshEnabled,
+                modifier = Modifier.fillMaxSize()
+            )
 
-            Box(
+            Column(
                 modifier = Modifier
-                    .fillMaxWidth()
-                    .weight(1f)
+                    .fillMaxSize()
+                    .safeDrawingPadding()
             ) {
-                NavStateHost(rootKey = screenBackStackModel.mainScreen) {
-                    val tabDirectionProvider = remember { { tabTransitionDirection } }
-                    NavigationUI(
-                        modifier = Modifier.fillMaxSize(),
-                        screenBackStackModel = screenBackStackModel,
-                        tabDirectionProvider = tabDirectionProvider,
-                        toMainScreen = {
-                            val from = currentTab?.ordinal
-                            tabTransitionDirection = NsMotion.tabDirection(from, NsRootTab.PLAY.ordinal)
-                            toMainScreen()
-                        },
-                        eventViewModel = eventViewModel,
-                        modpackImportViewModel = modpackImportViewModel,
-                        modifyVersionViewModel = modifyVersionViewModel,
-                        submitError = submitError
+                // Compact sub-screen header on every non-root screen (always has Back + Home)
+                if (showCompactHeader) {
+                    SubScreenHeader(
+                        mainScreenKey = mainScreenKey,
+                        onBackClick = { onBack(screenBackStackModel.mainScreen.backStack) },
+                        onHomeClick = toMainScreen
                     )
                 }
-            }
 
-            // Docked task bar above bottom nav so it never overlaps buttons/lists
-            androidx.compose.animation.AnimatedVisibility(
-                visible = hasActiveTasks,
-                enter = fadeIn(),
-                exit = fadeOut()
-            ) {
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .background(NsPalette.NavBar)
-                        .padding(horizontal = 12.dp, vertical = 5.dp),
-                    contentAlignment = Alignment.Center
+                        .weight(1f)
                 ) {
-                    FloatingTaskPill(
-                        count = tasks.size + taskFlows.size,
-                        onClick = { showTaskSheet = true }
+                    NavStateHost(rootKey = screenBackStackModel.mainScreen) {
+                        val tabDirectionProvider = remember { { tabTransitionDirection } }
+                        NavigationUI(
+                            modifier = Modifier.fillMaxSize(),
+                            screenBackStackModel = screenBackStackModel,
+                            tabDirectionProvider = tabDirectionProvider,
+                            toMainScreen = {
+                                val from = currentTab?.ordinal
+                                tabTransitionDirection = NsMotion.tabDirection(from, NsRootTab.PLAY.ordinal)
+                                toMainScreen()
+                            },
+                            eventViewModel = eventViewModel,
+                            modpackImportViewModel = modpackImportViewModel,
+                            modifyVersionViewModel = modifyVersionViewModel,
+                            submitError = submitError
+                        )
+                    }
+
+                    // Dim scrim when the task pill morphs open into the full task panel
+                    AnimatedVisibility(
+                        visible = showTaskSheet && hasActiveTasks,
+                        enter = fadeIn(tween(180, easing = NsMotion.GlideEasing)),
+                        exit = fadeOut(tween(140, easing = NsMotion.GlideEasing))
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .background(Color.Black.copy(alpha = 0.45f))
+                                .clickable(
+                                    interactionSource = remember { MutableInteractionSource() },
+                                    indication = null,
+                                    onClick = { showTaskSheet = false }
+                                )
+                        )
+                    }
+                }
+
+                // Morphing navigation container: docked mini task pill grows smoothly into full panel
+                AnimatedVisibility(
+                    visible = hasActiveTasks,
+                    enter = fadeIn(tween(160, easing = NsMotion.GlideEasing)) +
+                        slideInVertically(tween(200, easing = NsMotion.GlideEasing)) { it / 2 },
+                    exit = fadeOut(tween(130, easing = NsMotion.GlideEasing)) +
+                        slideOutVertically(tween(150, easing = NsMotion.GlideEasing)) { it / 2 }
+                ) {
+                    MorphingTaskContainer(
+                        expanded = showTaskSheet,
+                        tasks = tasks,
+                        taskFlows = taskFlows,
+                        onToggle = { showTaskSheet = !showTaskSheet },
+                        onClose = { showTaskSheet = false }
                     )
                 }
-            }
 
-            if (!hideBottomBar) {
-                NsBottomNavBar(
-                    currentTab = currentTab,
-                    onSelectTab = { tab ->
-                        val from = currentTab?.ordinal
-                        tabTransitionDirection = NsMotion.tabDirection(from, tab.ordinal)
-                        when (tab) {
-                            NsRootTab.PLAY -> screenBackStackModel.mainScreen.clearWith(NormalNavKey.LauncherMain)
-                            NsRootTab.INSTANCES -> screenBackStackModel.mainScreen.clearWith(NormalNavKey.VersionsManager)
-                            NsRootTab.DOWNLOAD -> screenBackStackModel.navigateToDownload()
-                            NsRootTab.MORE -> screenBackStackModel.mainScreen.clearWith(NormalNavKey.MoreHub)
+                if (!hideBottomBar) {
+                    NsBottomNavBar(
+                        currentTab = currentTab,
+                        onSelectTab = { tab ->
+                            val from = currentTab?.ordinal
+                            tabTransitionDirection = NsMotion.tabDirection(from, tab.ordinal)
+                            when (tab) {
+                                NsRootTab.PLAY -> screenBackStackModel.mainScreen.clearWith(NormalNavKey.LauncherMain)
+                                NsRootTab.INSTANCES -> screenBackStackModel.mainScreen.clearWith(NormalNavKey.VersionsManager)
+                                NsRootTab.DOWNLOAD -> screenBackStackModel.navigateToDownload()
+                                NsRootTab.MORE -> screenBackStackModel.mainScreen.clearWith(NormalNavKey.MoreHub)
+                            }
                         }
-                    }
-                )
-            }
-        }
-    }
-
-    if (showTaskSheet) {
-        val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
-        ModalBottomSheet(
-            onDismissRequest = { showTaskSheet = false },
-            sheetState = sheetState,
-            containerColor = NsPalette.Card,
-            contentColor = NsPalette.TextPrimary
-        ) {
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 16.dp, vertical = 8.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                Text(
-                    text = stringResource(R.string.main_task_menu),
-                    style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
-                    color = NsPalette.TextPrimary
-                )
-                LazyColumn(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .heightIn(max = 220.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp),
-                    contentPadding = PaddingValues(bottom = 12.dp)
-                ) {
-                    items(tasks, key = { it.id }) { task ->
-                        val taskProgress by task.progress.collectAsStateWithLifecycle()
-                        val taskMessage by task.message.collectAsStateWithLifecycle()
-                        val rateBytesPerSec by task.rateBytesPerSec.collectAsStateWithLifecycle()
-                        TaskItem(
-                            taskProgress = taskProgress,
-                            taskMessage = taskMessage,
-                            rateBytesPerSec = rateBytesPerSec,
-                            modifier = Modifier.fillMaxWidth(),
-                            onCancelClick = { TaskSystem.cancelTask(task.id) }
-                        )
-                    }
-                    items(taskFlows, key = { "task_flow_" + it.id }) { registeredFlow ->
-                        TaskFlowItem(
-                            modifier = Modifier.fillMaxWidth(),
-                            registeredFlow = registeredFlow
-                        )
-                    }
+                    )
                 }
             }
         }
@@ -422,12 +410,17 @@ private fun NsBottomNavBar(
                 .onSizeChanged { if (barInnerWidthPx != it.width) barInnerWidthPx = it.width }
         ) {
             if (barInnerWidthPx > 0) {
+                val targetTabIndex = (currentTab?.ordinal ?: lastSelectedIndex).toFloat()
                 Box(
                     modifier = Modifier
                         .width(slotWidthDp)
                         .fillMaxHeight()
                         .graphicsLayer {
-                            translationX = pillIndex.value * slotWidthPx
+                            val currentIdx = pillIndex.value
+                            val travel = kotlin.math.abs(targetTabIndex - currentIdx).coerceIn(0f, 1.5f)
+                            translationX = currentIdx * slotWidthPx
+                            scaleX = 1f + travel * 0.14f
+                            scaleY = 1f - travel * 0.08f
                             alpha = pillAlpha.value
                         }
                         .padding(horizontal = 4.dp)
@@ -483,34 +476,155 @@ private fun NsBottomNavBar(
 }
 
 @Composable
-private fun FloatingTaskPill(
-    count: Int,
-    onClick: () -> Unit
+private fun MorphingTaskContainer(
+    expanded: Boolean,
+    tasks: List<com.movtery.zalithlauncher.coroutine.Task>,
+    taskFlows: List<RegisteredTaskFlow>,
+    onToggle: () -> Unit,
+    onClose: () -> Unit
 ) {
-    Surface(
-        shape = RoundedCornerShape(999.dp),
-        color = NsPalette.Elevated,
-        border = BorderStroke(1.dp, NsPalette.BorderStrong),
-        modifier = Modifier.clickable(onClick = onClick)
+    val cornerRadius by animateDpAsState(
+        targetValue = if (expanded) 18.dp else 999.dp,
+        animationSpec = spring(dampingRatio = 0.86f, stiffness = Spring.StiffnessMedium),
+        label = "ns_task_corner"
+    )
+    val horizontalPad by animateDpAsState(
+        targetValue = if (expanded) 12.dp else 0.dp,
+        animationSpec = spring(dampingRatio = 0.86f, stiffness = Spring.StiffnessMedium),
+        label = "ns_task_hpad"
+    )
+    val count = tasks.size + taskFlows.size
+
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .background(NsPalette.NavBar)
+            .padding(horizontal = 12.dp, vertical = 5.dp),
+        contentAlignment = Alignment.Center
     ) {
-        Row(
-            modifier = Modifier.padding(horizontal = 14.dp, vertical = 7.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        Surface(
+            shape = RoundedCornerShape(cornerRadius),
+            color = if (expanded) NsPalette.Card else NsPalette.Elevated,
+            border = BorderStroke(1.dp, NsPalette.BorderStrong),
+            modifier = Modifier
+                .padding(horizontal = horizontalPad)
+                .then(if (expanded) Modifier.fillMaxWidth() else Modifier)
         ) {
-            LinearProgressIndicator(
-                modifier = Modifier
-                    .width(48.dp)
-                    .height(4.dp)
-                    .clip(RoundedCornerShape(2.dp)),
-                color = NsPalette.Accent,
-                trackColor = NsPalette.Card
-            )
-            Text(
-                text = if (count == 1) "1 task running" else "$count tasks running",
-                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
-                color = NsPalette.TextPrimary
-            )
+            AnimatedContent(
+                targetState = expanded,
+                transitionSpec = {
+                    ContentTransform(
+                        targetContentEnter = fadeIn(tween(180, easing = NsMotion.GlideEasing)) +
+                            scaleIn(
+                                initialScale = 0.94f,
+                                animationSpec = spring(dampingRatio = 0.84f, stiffness = Spring.StiffnessMedium)
+                            ),
+                        initialContentExit = fadeOut(tween(110, easing = NsMotion.GlideEasing)) +
+                            scaleOut(
+                                targetScale = 0.96f,
+                                animationSpec = tween(110, easing = NsMotion.GlideEasing)
+                            ),
+                        sizeTransform = SizeTransform(clip = true) { _, _ ->
+                            spring(dampingRatio = 0.88f, stiffness = Spring.StiffnessMedium)
+                        }
+                    )
+                },
+                label = "ns_task_morph"
+            ) { isExpanded ->
+                if (!isExpanded) {
+                    Row(
+                        modifier = Modifier
+                            .clickable(onClick = onToggle)
+                            .padding(horizontal = 14.dp, vertical = 7.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        LinearProgressIndicator(
+                            modifier = Modifier
+                                .width(48.dp)
+                                .height(4.dp)
+                                .clip(RoundedCornerShape(2.dp)),
+                            color = NsPalette.Accent,
+                            trackColor = NsPalette.Card
+                        )
+                        Text(
+                            text = if (count == 1) "1 task running" else "$count tasks running",
+                            style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
+                            color = NsPalette.TextPrimary
+                        )
+                        NsMorphPlusCloseIcon(
+                            isOpen = false,
+                            tint = NsPalette.TextSecondary,
+                            modifier = Modifier.size(13.dp)
+                        )
+                    }
+                } else {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 14.dp, vertical = 10.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                Text(
+                                    text = stringResource(R.string.main_task_menu),
+                                    style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
+                                    color = NsPalette.TextPrimary
+                                )
+                                Text(
+                                    text = if (count == 1) "1 active" else "$count active",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = NsPalette.TextMuted
+                                )
+                            }
+                            IconButton(
+                                onClick = onClose,
+                                modifier = Modifier.size(28.dp)
+                            ) {
+                                NsMorphPlusCloseIcon(
+                                    isOpen = true,
+                                    tint = NsPalette.TextPrimary,
+                                    modifier = Modifier.size(16.dp)
+                                )
+                            }
+                        }
+                        LazyColumn(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .heightIn(max = 220.dp),
+                            verticalArrangement = Arrangement.spacedBy(8.dp),
+                            contentPadding = PaddingValues(bottom = 4.dp)
+                        ) {
+                            items(tasks, key = { it.id }) { task ->
+                                val taskProgress by task.progress.collectAsStateWithLifecycle()
+                                val taskMessage by task.message.collectAsStateWithLifecycle()
+                                val rateBytesPerSec by task.rateBytesPerSec.collectAsStateWithLifecycle()
+                                TaskItem(
+                                    taskProgress = taskProgress,
+                                    taskMessage = taskMessage,
+                                    rateBytesPerSec = rateBytesPerSec,
+                                    modifier = Modifier.fillMaxWidth(),
+                                    onCancelClick = { TaskSystem.cancelTask(task.id) }
+                                )
+                            }
+                            items(taskFlows, key = { "task_flow_" + it.id }) { registeredFlow ->
+                                TaskFlowItem(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    registeredFlow = registeredFlow
+                                )
+                            }
+                        }
+                    }
+                }
+            }
         }
     }
 }

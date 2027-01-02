@@ -89,6 +89,7 @@ import com.movtery.zalithlauncher.setting.RendererSettings
 import com.movtery.zalithlauncher.setting.enums.ResolutionRule
 import com.movtery.zalithlauncher.setting.unit.getOrMin
 import com.movtery.zalithlauncher.ui.androidText
+import com.movtery.zalithlauncher.ui.components.NsMorphCopyCheckIcon
 import com.movtery.zalithlauncher.ui.theme.NsPalette
 import java.io.File
 import kotlinx.coroutines.Dispatchers
@@ -116,6 +117,14 @@ fun NsToolsScreen(
     var hasOptionsBackup by remember { mutableStateOf(false) }
     var deviceTotalRamMb by remember { mutableIntStateOf(0) }
     var importCodeInput by remember { mutableStateOf("") }
+    var codeCopied by remember { mutableStateOf(false) }
+
+    LaunchedEffect(codeCopied) {
+        if (codeCopied) {
+            delay(1800L)
+            codeCopied = false
+        }
+    }
 
     LaunchedEffect(activeVersion, refreshTick) {
         if (autoTuneRec == null) delay(160L)
@@ -551,6 +560,7 @@ fun NsToolsScreen(
                                     val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
                                     if (cm != null) {
                                         cm.setPrimaryClip(ClipData.newPlainText("NS Setup Code", code))
+                                        codeCopied = true
                                         statusBanner = "Copied setup code (${code.length} chars) to clipboard!"
                                     } else {
                                         statusBanner = "Clipboard unavailable."
@@ -563,7 +573,13 @@ fun NsToolsScreen(
                                 contentColor = NsPalette.OnAccent
                             )
                         ) {
-                            Text("Copy Active Setup Code", maxLines = 1)
+                            NsMorphCopyCheckIcon(
+                                copied = codeCopied,
+                                tint = NsPalette.OnAccent,
+                                modifier = Modifier.size(16.dp)
+                            )
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Text(if (codeCopied) "Copied!" else "Copy Active Setup Code", maxLines = 1)
                         }
                     }
 
