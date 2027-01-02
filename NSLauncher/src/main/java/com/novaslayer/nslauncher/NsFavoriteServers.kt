@@ -8,7 +8,7 @@
  * (at your option) any later version.
  */
 
-package com.movtery.zalithlauncher.nslauncher
+package com.novaslayer.nslauncher
 
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.builtins.ListSerializer

@@ -8,7 +8,7 @@
  * (at your option) any later version.
  */
 
-package com.movtery.zalithlauncher.nslauncher
+package com.novaslayer.nslauncher
 
 /**
  * Pure helper utilities for NS Launcher lightweight runtime & API key guards.

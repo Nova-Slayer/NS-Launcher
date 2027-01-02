@@ -8,7 +8,7 @@
  * (at your option) any later version.
  */
 
-package com.movtery.zalithlauncher.nslauncher
+package com.novaslayer.nslauncher
 
 import com.movtery.zalithlauncher.game.addons.modloader.ModLoader
 import com.movtery.zalithlauncher.game.download.addon.platform.PlatformReleaseType

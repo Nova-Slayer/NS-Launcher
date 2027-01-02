@@ -18,6 +18,15 @@ NS Launcher is an unofficial modified derivative of:
 
 Licensed under GNU GPL-3.0. See LICENSE for the full license text.
 
+Key modifications in NS Launcher v1.5.3:
+- Moved all NS Launcher classes and unit tests from
+  com.movtery.zalithlauncher.nslauncher to com.novaslayer.nslauncher
+  (including ProGuard keep rules and CI test filter).
+- Upscaled & smoothed app logo and launcher icon directly from the 1254x1254
+  master with edge-preserving bilateral denoise + Lanczos-3 + luminance
+  sharpening: img_ns_launcher_logo.png (512->1536), ns_launcher_icon_fg.png
+  (432->1080), and crisp borderless mipmaps (mdpi-xxxhdpi).
+
 Key modifications in NS Launcher v1.5.2:
 - Added PowerProfile.VERY_LOW preset (50% res, 30 FPS cap, 4/4 chunks,
   minimal particles, no clouds/shadows/AO, single-thread G1GC flags) and

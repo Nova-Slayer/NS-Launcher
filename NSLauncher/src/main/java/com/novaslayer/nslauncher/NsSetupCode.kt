@@ -8,7 +8,7 @@
  * (at your option) any later version.
  */
 
-package com.movtery.zalithlauncher.nslauncher
+package com.novaslayer.nslauncher
 
 import java.nio.charset.StandardCharsets
 import java.util.Base64

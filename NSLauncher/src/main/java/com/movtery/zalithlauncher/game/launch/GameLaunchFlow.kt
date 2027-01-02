@@ -230,20 +230,20 @@ class GameLaunchFlow(scope: CoroutineScope) {
                 dispatcher = Dispatchers.IO
             ) { task ->
                 // NS Launcher Smart Storage pre-launch check
-                val storageInfo = com.movtery.zalithlauncher.nslauncher.NsStorageEngine.readDeviceStorage(version.getGameDir())
+                val storageInfo = com.novaslayer.nslauncher.NsStorageEngine.readDeviceStorage(version.getGameDir())
                 if (storageInfo.isLowStorage && com.movtery.zalithlauncher.setting.LauncherSettings.autoCleanStorage.getValue()) {
-                    com.movtery.zalithlauncher.nslauncher.NsStorageEngine.safeClearCachesAndOldLogs(
-                        cacheDirs = com.movtery.zalithlauncher.nslauncher.NsStorageEngine.launcherCacheDirs(),
-                        logDirs = com.movtery.zalithlauncher.nslauncher.NsStorageEngine.allLogDirs(
+                    com.novaslayer.nslauncher.NsStorageEngine.safeClearCachesAndOldLogs(
+                        cacheDirs = com.novaslayer.nslauncher.NsStorageEngine.launcherCacheDirs(),
+                        logDirs = com.novaslayer.nslauncher.NsStorageEngine.allLogDirs(
                             context,
                             com.movtery.zalithlauncher.game.version.installed.VersionsManager.versions.value
                         ),
                         maxLogAgeDays = com.movtery.zalithlauncher.setting.LauncherSettings.launcherLogRetentionDays.getValue()
                     )
                 }
-                val afterCleanStorage = com.movtery.zalithlauncher.nslauncher.NsStorageEngine.readDeviceStorage(version.getGameDir())
+                val afterCleanStorage = com.novaslayer.nslauncher.NsStorageEngine.readDeviceStorage(version.getGameDir())
                 if (afterCleanStorage.isCriticalStorage) {
-                    val freeLabel = com.movtery.zalithlauncher.nslauncher.NsStorageEngine.formatStorageBytes(afterCleanStorage.freeBytes)
+                    val freeLabel = com.novaslayer.nslauncher.NsStorageEngine.formatStorageBytes(afterCleanStorage.freeBytes)
                     throw IllegalStateException("Critically low storage ($freeLabel free). Open More → Storage Manager to free space before launching.")
                 }
 
@@ -268,7 +268,7 @@ class GameLaunchFlow(scope: CoroutineScope) {
                     .associate { it.name to it.javaVersion }
                 val isBabric = version.getVersionInfo()?.primaryLoader?.loader ==
                     com.movtery.zalithlauncher.game.addons.modloader.ModLoader.BABRIC
-                val missingJreMsg = com.movtery.zalithlauncher.nslauncher.NsRuntimeHelper.resolveMissingRuntimeForLaunch(
+                val missingJreMsg = com.novaslayer.nslauncher.NsRuntimeHelper.resolveMissingRuntimeForLaunch(
                     versionRuntimeOverride = version.getJavaRuntime(),
                     manifestJavaMajor = manifest.javaVersion?.majorVersion ?: 8,
                     isBabric = isBabric,

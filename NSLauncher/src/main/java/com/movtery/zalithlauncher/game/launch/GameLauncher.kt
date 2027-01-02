@@ -161,7 +161,7 @@ class GameLauncher(
 
         val rawCustomArgs = version.getJvmArgs().takeIf { it.isNotBlank() } ?: GameSettings.jvmArgs.getValue()
         val powerProfile = com.movtery.zalithlauncher.setting.LauncherSettings.powerProfile.getValue()
-        val customArgs = com.movtery.zalithlauncher.nslauncher.PowerProfile.resolveJvmArgs(rawCustomArgs, powerProfile)
+        val customArgs = com.novaslayer.nslauncher.PowerProfile.resolveJvmArgs(rawCustomArgs, powerProfile)
         val javaRuntime = getRuntime()
 
         printLauncherInfo(
@@ -383,7 +383,7 @@ class GameLauncher(
             else -> gameManifest.javaVersion?.majorVersion ?: 8
         }
         if (GameSettings.autoPickJavaRuntime.getValue()) {
-            val missingMsg = com.movtery.zalithlauncher.nslauncher.NsRuntimeHelper.resolveMissingRuntimeForLaunch(
+            val missingMsg = com.novaslayer.nslauncher.NsRuntimeHelper.resolveMissingRuntimeForLaunch(
                 versionRuntimeOverride = "",
                 manifestJavaMajor = targetJavaVersion,
                 isBabric = false,
@@ -395,7 +395,7 @@ class GameLauncher(
                 }
                 throw IllegalStateException(missingMsg)
             }
-            return com.movtery.zalithlauncher.nslauncher.NsRuntimeHelper.pickAutoRuntimeName(
+            return com.novaslayer.nslauncher.NsRuntimeHelper.pickAutoRuntimeName(
                 currentRuntimeName = runtime,
                 currentMajorVersion = pickedRuntime.javaVersion,
                 targetMajorVersion = targetJavaVersion,
@@ -403,7 +403,7 @@ class GameLauncher(
                 nearestTargetName = RuntimesManager.getNearestJreName(targetJavaVersion)
             )
         }
-        if (com.movtery.zalithlauncher.nslauncher.NsRuntimeHelper.requiresStrictJava8(targetJavaVersion) &&
+        if (com.novaslayer.nslauncher.NsRuntimeHelper.requiresStrictJava8(targetJavaVersion) &&
             pickedRuntime.javaVersion != 8
         ) {
             RuntimesManager.getExactJreName(8)?.let { return it }

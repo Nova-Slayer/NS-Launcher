@@ -11,6 +11,7 @@ on:
       - feat/ns-launcher-v1.5
       - feat/ns-launcher-v1.5.1
       - feat/ns-launcher-v1.5.2
+      - feat/ns-launcher-v1.5.3
     tags:
       - 'v*'
   workflow_dispatch:
@@ -106,7 +107,7 @@ jobs:
         run: |
           chmod +x gradlew
           ./gradlew :NSLauncher:testDebugUnitTest \
-            --tests "com.movtery.zalithlauncher.nslauncher.NsLauncherConfigTest" \
+            --tests "com.novaslayer.nslauncher.NsLauncherConfigTest" \
             --tests "com.movtery.zalithlauncher.ProjectInfoSourcesTest" \
             -Darch=arm64
 

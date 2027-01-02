@@ -8,7 +8,7 @@
  * (at your option) any later version.
  */
 
-package com.movtery.zalithlauncher.nslauncher
+package com.novaslayer.nslauncher
 
 sealed interface PlayAction {
     data object NeedsAccount : PlayAction

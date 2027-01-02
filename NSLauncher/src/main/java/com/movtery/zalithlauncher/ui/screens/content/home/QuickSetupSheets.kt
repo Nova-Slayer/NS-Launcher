@@ -57,8 +57,8 @@ import com.movtery.zalithlauncher.game.multirt.Runtime
 import com.movtery.zalithlauncher.game.multirt.RuntimesManager
 import com.movtery.zalithlauncher.game.renderer.Renderers
 import com.movtery.zalithlauncher.game.version.installed.Version
-import com.movtery.zalithlauncher.nslauncher.NsRuntimeHelper
-import com.movtery.zalithlauncher.nslauncher.PowerProfile
+import com.novaslayer.nslauncher.NsRuntimeHelper
+import com.novaslayer.nslauncher.PowerProfile
 import com.movtery.zalithlauncher.setting.GameSettings
 import com.movtery.zalithlauncher.setting.LauncherSettings
 import com.movtery.zalithlauncher.setting.RendererSettings

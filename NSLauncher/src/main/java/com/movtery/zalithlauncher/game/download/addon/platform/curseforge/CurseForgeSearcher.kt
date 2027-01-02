@@ -53,12 +53,12 @@ class CurseForgeSearcher(
 ) {
     private fun ensureOfficialApiKey() {
         if (api == CURSEFORGE_API &&
-            !com.movtery.zalithlauncher.nslauncher.NsRuntimeHelper.isApiKeyConfigured(
+            !com.novaslayer.nslauncher.NsRuntimeHelper.isApiKeyConfigured(
                 com.movtery.zalithlauncher.BuildKeys.CURSEFORGE_API
             )
         ) {
             throw IllegalStateException(
-                com.movtery.zalithlauncher.nslauncher.NsRuntimeHelper.missingCurseForgeMessage()
+                com.novaslayer.nslauncher.NsRuntimeHelper.missingCurseForgeMessage()
             )
         }
     }

@@ -218,25 +218,25 @@ class MainActivity : BaseAppCompatActivity() {
         // NS Launcher Smart Storage: background auto-clean on startup or low storage (< 1.5 GB)
         lifecycleScope.launch(Dispatchers.IO) {
             runCatching {
-                val storage = com.movtery.zalithlauncher.nslauncher.NsStorageEngine.readDeviceStorage(
+                val storage = com.novaslayer.nslauncher.NsStorageEngine.readDeviceStorage(
                     PathManager.DIR_FILES_EXTERNAL
                 )
-                val shouldClean = com.movtery.zalithlauncher.nslauncher.NsStorageEngine.shouldAutoClean(
+                val shouldClean = com.novaslayer.nslauncher.NsStorageEngine.shouldAutoClean(
                     freeBytes = storage.freeBytes,
                     autoCleanEnabled = LauncherSettings.autoCleanStorage.getValue(),
                     autoCleanOnStartup = LauncherSettings.autoCleanOnStartup.getValue()
                 )
                 if (shouldClean) {
-                    val freed = com.movtery.zalithlauncher.nslauncher.NsStorageEngine.safeClearCachesAndOldLogs(
-                        cacheDirs = com.movtery.zalithlauncher.nslauncher.NsStorageEngine.launcherCacheDirs(),
-                        logDirs = com.movtery.zalithlauncher.nslauncher.NsStorageEngine.allLogDirs(
+                    val freed = com.novaslayer.nslauncher.NsStorageEngine.safeClearCachesAndOldLogs(
+                        cacheDirs = com.novaslayer.nslauncher.NsStorageEngine.launcherCacheDirs(),
+                        logDirs = com.novaslayer.nslauncher.NsStorageEngine.allLogDirs(
                             this@MainActivity,
                             VersionsManager.versions.value
                         ),
                         maxLogAgeDays = LauncherSettings.launcherLogRetentionDays.getValue()
                     )
                     if (freed > 0L) {
-                        val sizeText = com.movtery.zalithlauncher.nslauncher.NsStorageEngine.formatStorageBytes(freed)
+                        val sizeText = com.novaslayer.nslauncher.NsStorageEngine.formatStorageBytes(freed)
                         withContext(Dispatchers.Main) {
                             Toast.makeText(
                                 this@MainActivity,

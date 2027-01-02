@@ -31,7 +31,7 @@ A fast, ultra-lightweight, battery-conscious **Minecraft: Java Edition** launche
 
 ---
 
-## Key Features (`v1.5.2`)
+## Key Features (`v1.5.3`)
 
 ### Performance, Battery & Zero-Guesswork Tools (`NS Tools`)
 - **Smart Crash Doctor:** Parses the newest crash log locally and diagnoses wrong Java version, `OutOfMemoryError`, missing dependencies (e.g., `fabric-api`), mod conflicts, OpenGL/shader crashes, and low storage — with **1-tap fix buttons**.
@@ -62,7 +62,7 @@ A fast, ultra-lightweight, battery-conscious **Minecraft: Java Edition** launche
 1. Optional GitHub Actions secrets:
    - `CURSEFORGE_API_KEY` (configured for official builds)
    - Release signing: `NS_KEYSTORE_BASE64`, `KEY_ALIAS`, `STORE_PASSWORD`, `KEY_PASSWORD`
-2. Trigger **Build NS Launcher (arm64-v8a)** on push/tag to build `NSLauncher-1.5.2-arm64-v8a.apk`.
+2. Trigger **Build NS Launcher (arm64-v8a)** on push/tag to build `NSLauncher-1.5.3-arm64-v8a.apk`.
 
 ---
 

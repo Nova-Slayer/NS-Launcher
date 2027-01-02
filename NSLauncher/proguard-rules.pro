@@ -66,9 +66,9 @@
 -keep class org.jcodings.** { *; }
 
 # NS Launcher persisted models
--keep class com.movtery.zalithlauncher.nslauncher.FavoriteServer { *; }
--keep class com.movtery.zalithlauncher.nslauncher.FavoriteServer$Companion { *; }
--keep class com.movtery.zalithlauncher.nslauncher.FavoriteServer$$serializer { *; }
--keep class com.movtery.zalithlauncher.nslauncher.NsSetupPreset { *; }
--keep class com.movtery.zalithlauncher.nslauncher.NsSetupPreset$Companion { *; }
--keep class com.movtery.zalithlauncher.nslauncher.NsSetupPreset$$serializer { *; }
+-keep class com.novaslayer.nslauncher.FavoriteServer { *; }
+-keep class com.novaslayer.nslauncher.FavoriteServer$Companion { *; }
+-keep class com.novaslayer.nslauncher.FavoriteServer$$serializer { *; }
+-keep class com.novaslayer.nslauncher.NsSetupPreset { *; }
+-keep class com.novaslayer.nslauncher.NsSetupPreset$Companion { *; }
+-keep class com.novaslayer.nslauncher.NsSetupPreset$$serializer { *; }
